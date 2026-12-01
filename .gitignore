@@ -43,6 +43,6 @@ yarn-error.*
 # Files delivered by Claude
 Claude outputs/
 
-# Supabase keys (see .env.example)
-.env.example
+# Supabase keys: set them in Netlify and in your local .env (see .env.example)
+.env
 .env.production

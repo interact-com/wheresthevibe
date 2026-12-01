@@ -38,7 +38,7 @@ Do this once. Until it's done the app stays in demo mode.
 
    Then **Deploys → Trigger deploy → Deploy site**. The keys are built into the site, so every change to them needs a new deploy.
 
-   This project also commits them in `.env.production`, which the build reads, so Netlify works even without these variables. Variables set in Netlify take priority.
+   Netlify's secret scanner would normally stop the build when it finds these values in the site; `netlify.toml` tells it they're public on purpose. Don't mark them as secret in Netlify and don't commit them to git.
 7. **On your computer**, copy `.env.example` to `.env` and paste the same two values.
 
 Supabase's built-in email sender only allows a few emails an hour. Before the pilot, connect your own email service under **Authentication → Emails → SMTP Settings** (for example Resend or Brevo).
