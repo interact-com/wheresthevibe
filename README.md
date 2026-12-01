@@ -37,6 +37,8 @@ Do this once. Until it's done the app stays in demo mode.
    - `EXPO_PUBLIC_SUPABASE_KEY` = the publishable / anon key
 
    Then **Deploys → Trigger deploy → Deploy site**. The keys are built into the site, so every change to them needs a new deploy.
+
+   This project also commits them in `.env.production`, which the build reads, so Netlify works even without these variables. Variables set in Netlify take priority.
 7. **On your computer**, copy `.env.example` to `.env` and paste the same two values.
 
 Supabase's built-in email sender only allows a few emails an hour. Before the pilot, connect your own email service under **Authentication → Emails → SMTP Settings** (for example Resend or Brevo).
