@@ -34,7 +34,7 @@ Do this once. Until it's done the app stays in demo mode.
 5. **Copy the keys.** Under **Project Settings → API keys**, copy the **Project URL** and the **publishable** (or **anon**) key. Never use the **secret / service_role** key in the app.
 6. **Give the keys to Netlify.** In Netlify: **Site configuration → Environment variables → Add a variable**:
    - `EXPO_PUBLIC_SUPABASE_URL` = the Project URL
-   - `EXPO_PUBLIC_SUPABASE_KEY` = the publishable / anon key
+   - `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` = the publishable / anon key
 
    Then **Deploys → Trigger deploy → Deploy site**. The keys are built into the site, so every change to them needs a new deploy.
 

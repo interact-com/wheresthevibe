@@ -5,7 +5,8 @@ import { Platform } from 'react-native';
 // Both are safe to ship in the app: what users can do is limited by the database rules
 // (supabase/migrations). Never put the service_role / secret key here.
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const key = process.env.EXPO_PUBLIC_SUPABASE_KEY;
+// Supabase calls this the publishable key; the shorter name is still accepted.
+const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.EXPO_PUBLIC_SUPABASE_KEY;
 
 /** null when the keys aren't set: the app then runs in demo mode on sample data. */
 export const supabase: SupabaseClient | null =

@@ -8,4 +8,4 @@
   # The Supabase URL and publishable key are public by design: the browser needs them to
   # reach Supabase, so they always end up in the built site. Tell Netlify's secret scanner
   # not to fail the build over them. (The secret / service_role key must never be used here.)
-  SECRETS_SCAN_OMIT_KEYS = "EXPO_PUBLIC_SUPABASE_URL,EXPO_PUBLIC_SUPABASE_KEY"
+  SECRETS_SCAN_OMIT_KEYS = "EXPO_PUBLIC_SUPABASE_URL,EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,EXPO_PUBLIC_SUPABASE_KEY"
