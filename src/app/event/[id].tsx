@@ -4,7 +4,7 @@ import { Pressable, Share, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/Icon';
-import { Avatar, Badge, Button, Card, CenterMessage, IconButton, Row, Screen, Txt } from '@/components/ui';
+import { Avatar, Badge, Banner, Button, Card, CenterMessage, Cover, IconButton, Row, Screen, Txt } from '@/components/ui';
 import { initials, km, rand, timeRange } from '@/lib/format';
 import { useStore } from '@/lib/store';
 import { useEvent } from '@/lib/useEvent';
@@ -23,14 +23,17 @@ function InfoRow({ icon, text }: { icon: IconName; text: string }) {
 
 export default function EventDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { distanceTo, isBoosted } = useStore();
+  const { distanceTo, isBoosted, isMyEvent } = useStore();
   const { event, loading } = useEvent(id);
   const [tierId, setTierId] = useState<string | undefined>();
   if (loading) return <CenterMessage title="Loading…" />;
   if (!event) return <CenterMessage title="Event not found" body="It may have been cancelled." action={<Button title="Back to Discover" onPress={() => router.replace('/')} />} />;
-  const tier = event.tiers.find((t) => t.id === tierId) ?? event.tiers[0];
+  const soldOut = (t: (typeof event.tiers)[number]) => t.sold != null && t.sold >= t.capacity;
+  const tier = event.tiers.find((t) => t.id === tierId) ?? event.tiers.find((t) => !soldOut(t)) ?? event.tiers[0];
   if (!tier) return <CenterMessage title="No tickets yet" body="The host hasn’t added tickets to this event." action={<Button title="Back" onPress={() => router.back()} />} />;
   const ended = new Date(event.endsAt).getTime() < Date.now();
+  const cancelled = event.status === 'cancelled';
+  const unavailable = ended || cancelled || soldOut(tier);
 
   return (
     <Screen
@@ -45,15 +48,15 @@ export default function EventDetail() {
             <Txt variant="heading">{rand(tier.price)}</Txt>
           </View>
           <Button
-            title={ended ? 'Event has ended' : tier.price === 0 ? 'RSVP' : 'Get ticket'}
-            disabled={ended}
+            title={cancelled ? 'Event cancelled' : ended ? 'Event has ended' : soldOut(tier) ? 'Sold out' : tier.price === 0 ? 'RSVP' : 'Get ticket'}
+            disabled={unavailable}
             style={{ flex: 1 }}
             onPress={() => router.push({ pathname: '/checkout/[id]', params: { id: event.id, tier: tier.id } })}
           />
         </Row>
       }
     >
-      <View style={[styles.cover, { backgroundColor: event.coverColor }]}>
+      <Cover event={event} style={styles.cover}>
         <SafeAreaView edges={['top']} style={styles.coverBar}>
           <IconButton name="back" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
           <IconButton
@@ -65,12 +68,13 @@ export default function EventDetail() {
             }}
           />
         </SafeAreaView>
-        <Txt variant="small" color={colors.muted}>
-          Event photo
-        </Txt>
-      </View>
+      </Cover>
 
       <View style={{ padding: space.xl, gap: space.lg }}>
+        {cancelled ? <Banner title="This event was cancelled" body="The host cancelled it. Tickets won’t be scanned." /> : null}
+        {isMyEvent(event) ? (
+          <Button title="Manage your event" kind="outline" onPress={() => router.push({ pathname: '/host/[id]', params: { id: event.id } })} />
+        ) : null}
         <Row gap={space.sm} style={{ flexWrap: 'wrap' }}>
           {isBoosted(event) ? <Badge label="Boosted" /> : null}
           {event.tags.map((t) => (
@@ -105,6 +109,8 @@ export default function EventDetail() {
         <View style={{ gap: space.sm }} role="radiogroup">
           {event.tiers.map((t) => {
             const selected = t.id === tier.id;
+            const out = soldOut(t);
+            const left = t.sold == null ? null : t.capacity - t.sold;
             return (
               <Pressable
                 key={t.id}
@@ -117,9 +123,22 @@ export default function EventDetail() {
                   <View style={[styles.radio, selected && { borderColor: colors.accent }]}>
                     {selected ? <View style={styles.radioDot} /> : null}
                   </View>
-                  <Txt style={{ fontSize: 14 }}>{t.name}</Txt>
+                  <View>
+                    <Txt style={{ fontSize: 14 }}>{t.name}</Txt>
+                    {out ? (
+                      <Txt variant="caption" color={colors.warn}>
+                        Sold out
+                      </Txt>
+                    ) : left != null && left <= 10 ? (
+                      <Txt variant="caption" color={colors.warn}>
+                        Only {left} left
+                      </Txt>
+                    ) : null}
+                  </View>
                 </Row>
-                <Txt variant="label">{rand(t.price)}</Txt>
+                <Txt variant="label" style={out && { opacity: 0.5 }}>
+                  {rand(t.price)}
+                </Txt>
               </Pressable>
             );
           })}

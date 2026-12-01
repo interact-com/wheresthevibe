@@ -1,9 +1,10 @@
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import type { Category, Rating, RatingTag, Ticket, VibeEvent } from '@/data/types';
+import type { Category, DoorStaff, Rating, RatingTag, Ticket, VibeEvent } from '@/data/types';
 import { distanceKm } from './geo';
-import { StoreContext, type ScanResult, type Store } from './store';
+import { base64ToBytes, randomId } from './photo';
+import { StoreContext, type NewEvent, type ScanResult, type Store } from './store';
 import { friendlyError } from './supabase';
 import { useUserLocation } from './useLocation';
 
@@ -25,10 +26,11 @@ type EventRow = {
   longitude: number;
   description: string;
   cover_color: string;
+  cover_url?: string | null;
   status: 'published' | 'cancelled';
   boosted_until: string | null;
   host_rating: number | string | null;
-  tiers: { id: string; name: string; price: number | string; capacity: number }[];
+  tiers: { id: string; name: string; price: number | string; capacity: number; sold?: number }[];
 };
 
 type TicketRow = {
@@ -59,8 +61,9 @@ function toEvent(r: EventRow): VibeEvent {
     latitude: r.latitude,
     longitude: r.longitude,
     description: r.description,
-    tiers: (r.tiers ?? []).map((t) => ({ id: t.id, name: t.name, price: Number(t.price), capacity: t.capacity })),
+    tiers: (r.tiers ?? []).map((t) => ({ id: t.id, name: t.name, price: Number(t.price), capacity: t.capacity, sold: t.sold })),
     coverColor: r.cover_color,
+    coverUrl: r.cover_url ?? undefined,
     hostRating: r.host_rating == null ? undefined : Number(r.host_rating),
     boostedUntil: r.boosted_until ?? undefined,
     status: r.status,
@@ -79,6 +82,26 @@ function toTicket(r: TicketRow): Ticket {
   };
 }
 
+/** Columns the host edits, shared by create and update. */
+function eventColumns(event: NewEvent) {
+  return {
+    title: event.title,
+    category: event.category,
+    tags: event.tags,
+    starts_at: event.startsAt,
+    ends_at: event.endsAt,
+    venue_name: event.venueName,
+    area: event.area,
+    latitude: event.latitude,
+    longitude: event.longitude,
+    description: event.description,
+    cover_color: event.coverColor,
+    cover_url: event.coverUrl ?? null,
+  };
+}
+
+const PHOTO_BUCKET = 'event-photos';
+
 const isLive = (e: VibeEvent) => !!e.boostedUntil && new Date(e.boostedUntil).getTime() > Date.now();
 
 type Profile = { display_name: string; interests: string[] };
@@ -93,6 +116,7 @@ export function LiveStoreProvider({ client, children }: { client: SupabaseClient
   const [eventsById, setEventsById] = useState<Record<string, VibeEvent>>({});
   const [nearbyIds, setNearbyIds] = useState<string[]>([]);
   const [myEventIds, setMyEventIds] = useState<string[]>([]);
+  const [staffEventIds, setStaffEventIds] = useState<string[]>([]);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [myRatingsCount, setMyRatingsCount] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -159,21 +183,26 @@ export function LiveStoreProvider({ client, children }: { client: SupabaseClient
     if (!userId) {
       setTickets([]);
       setMyEventIds([]);
+      setStaffEventIds([]);
       setMyRatingsCount(0);
       return;
     }
-    const [ticketRes, mineRows, ratingRes] = await Promise.all([
+    const [ticketRes, mineRows, ratingRes, staffRes] = await Promise.all([
       client.from('tickets').select(TICKET_COLUMNS).eq('holder_id', userId).order('purchased_at', { ascending: false }),
       listEvents({ p_mine: true }),
       client.from('ratings').select('event_id', { count: 'exact', head: true }).eq('user_id', userId),
+      client.from('event_staff').select('event_id').eq('user_id', userId),
     ]);
     if (ticketRes.error) throw friendlyError(ticketRes.error);
     const mine = ((ticketRes.data ?? []) as TicketRow[]).map(toTicket);
     setTickets(mine);
     setMyEventIds(mineRows.map((r) => r.id));
     setMyRatingsCount(ratingRes.count ?? 0);
-    const ticketEventIds = [...new Set(mine.map((t) => t.eventId))];
-    if (ticketEventIds.length) await listEvents({ p_ids: ticketEventIds });
+    // event_staff only exists once 0002 has run; until then there's simply no door work.
+    const staffIds = ((staffRes.data ?? []) as { event_id: string }[]).map((r) => r.event_id);
+    setStaffEventIds(staffIds);
+    const otherIds = [...new Set([...mine.map((t) => t.eventId), ...staffIds])];
+    if (otherIds.length) await listEvents({ p_ids: otherIds });
   }, [client, userId, listEvents]);
 
   const refresh = useCallback(async () => {
@@ -201,6 +230,14 @@ export function LiveStoreProvider({ client, children }: { client: SupabaseClient
       .filter((e): e is VibeEvent => !!e && e.status !== 'cancelled' && new Date(e.endsAt).getTime() > now);
   }, [nearbyIds, eventsById]);
   const myEvents = useMemo(() => myEventIds.map((id) => eventsById[id]).filter((e): e is VibeEvent => !!e), [myEventIds, eventsById]);
+  const staffEvents = useMemo(
+    () =>
+      staffEventIds
+        .map((id) => eventsById[id])
+        .filter((e): e is VibeEvent => !!e && e.hostId !== userId)
+        .sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
+    [staffEventIds, eventsById, userId],
+  );
 
   const needsProfile = !!session && profileLoaded && (!profile || !profile.display_name || profile.interests.length === 0);
   const signedIn = !!session && profileLoaded && !needsProfile;
@@ -212,6 +249,7 @@ export function LiveStoreProvider({ client, children }: { client: SupabaseClient
       signedIn,
       needsProfile,
       email: session?.user.email ?? null,
+      userId,
       userName: profile?.display_name || session?.user.email?.split('@')[0] || '',
       interests: profile?.interests ?? [],
 
@@ -241,6 +279,8 @@ export function LiveStoreProvider({ client, children }: { client: SupabaseClient
       events,
       nearbyEvents,
       myEvents,
+      staffEvents,
+      isMyEvent: (e) => !!userId && e.hostId === userId,
       getEvent,
       loadEvents: async (ids) => {
         const missing = ids.filter((id) => !eventsById[id]);
@@ -282,20 +322,7 @@ export function LiveStoreProvider({ client, children }: { client: SupabaseClient
       createEvent: async (event) => {
         const { data, error } = await client
           .from('events')
-          .insert({
-            host_name: profile?.display_name || 'Host',
-            title: event.title,
-            category: event.category,
-            tags: event.tags,
-            starts_at: event.startsAt,
-            ends_at: event.endsAt,
-            venue_name: event.venueName,
-            area: event.area,
-            latitude: event.latitude,
-            longitude: event.longitude,
-            description: event.description,
-            cover_color: event.coverColor,
-          })
+          .insert({ host_name: profile?.display_name || 'Host', ...eventColumns(event) })
           .select('id')
           .single();
         if (error) throw friendlyError(error);
@@ -310,6 +337,72 @@ export function LiveStoreProvider({ client, children }: { client: SupabaseClient
         setMyEventIds((ids) => [id, ...ids.filter((x) => x !== id)]);
         loadNearby().catch(() => {});
         return toEvent(row!);
+      },
+      updateEvent: async (id, event) => {
+        const before = eventsById[id];
+        const { error } = await client.from('events').update(eventColumns(event)).eq('id', id);
+        if (error) throw friendlyError(error);
+
+        const keep = new Set(event.tiers.map((t) => t.id).filter(Boolean));
+        const removed = (before?.tiers ?? []).filter((t) => !keep.has(t.id));
+        for (const t of removed) {
+          const res = await client.from('ticket_tiers').delete().eq('id', t.id);
+          if (res.error) throw friendlyError(res.error);
+        }
+        const existing = new Set((before?.tiers ?? []).map((t) => t.id));
+        for (const [i, t] of event.tiers.entries()) {
+          const cols = { name: t.name, price: t.price, capacity: t.capacity, sort: i };
+          const res = t.id && existing.has(t.id)
+            ? await client.from('ticket_tiers').update(cols).eq('id', t.id)
+            : await client.from('ticket_tiers').insert({ ...cols, event_id: id });
+          if (res.error) throw friendlyError(res.error);
+        }
+        const [row] = await listEvents({ p_ids: [id] });
+        loadNearby().catch(() => {});
+        return toEvent(row!);
+      },
+      cancelEvent: async (id) => {
+        const { error } = await client.from('events').update({ status: 'cancelled' }).eq('id', id);
+        if (error) throw friendlyError(error);
+        await listEvents({ p_ids: [id] });
+        loadNearby().catch(() => {});
+      },
+      uploadCover: async (photo) => {
+        if (!userId) throw new Error('Please sign in first');
+        // Each host uploads into a folder named after their user id (the storage rules check this).
+        const path = `${userId}/${randomId()}.jpg`;
+        const { error } = await client.storage
+          .from(PHOTO_BUCKET)
+          .upload(path, base64ToBytes(photo.base64), { contentType: 'image/jpeg', upsert: false });
+        if (error) throw friendlyError(error);
+        return client.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
+      },
+      getDoorCode: async (eventId) => {
+        const { data, error } = await client.rpc('get_door_code', { p_event_id: eventId });
+        if (error) throw friendlyError(error);
+        return data as string;
+      },
+      resetDoorCode: async (eventId) => {
+        const { data, error } = await client.rpc('reset_door_code', { p_event_id: eventId });
+        if (error) throw friendlyError(error);
+        return data as string;
+      },
+      doorTeam: async (eventId) => {
+        const { data, error } = await client.rpc('door_team', { p_event_id: eventId });
+        if (error) throw friendlyError(error);
+        return ((data ?? []) as { user_id: string; display_name: string; joined_at: string }[]).map(
+          (r): DoorStaff => ({ userId: r.user_id, name: r.display_name, joinedAt: r.joined_at }),
+        );
+      },
+      removeDoorStaff: async (eventId, staffId) => {
+        const { error } = await client.rpc('remove_door_staff', { p_event_id: eventId, p_user_id: staffId });
+        if (error) throw friendlyError(error);
+      },
+      joinDoorTeam: async (eventId, code) => {
+        const { error } = await client.rpc('join_door_team', { p_event_id: eventId, p_code: code });
+        if (error) throw friendlyError(error);
+        setStaffEventIds((ids) => (ids.includes(eventId) ? ids : [...ids, eventId]));
+        await listEvents({ p_ids: [eventId] });
       },
       scanTicket: async (eventId, code): Promise<ScanResult> => {
         const { data, error } = await client.rpc('check_in', { p_event_id: eventId, p_code: code });
@@ -335,7 +428,7 @@ export function LiveStoreProvider({ client, children }: { client: SupabaseClient
         );
       },
     }),
-    [client, session, sessionChecked, profile, profileLoaded, signedIn, needsProfile, userId, location, source, events, eventsById, nearbyEvents, myEvents, getEvent, listEvents, loadNearby, refresh, loading, distanceTo, tickets, myRatingsCount],
+    [client, session, sessionChecked, profile, profileLoaded, signedIn, needsProfile, userId, location, source, events, eventsById, nearbyEvents, myEvents, staffEvents, getEvent, listEvents, loadNearby, refresh, loading, distanceTo, tickets, myRatingsCount],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

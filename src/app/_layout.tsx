@@ -16,6 +16,7 @@ const theme = {
 
 function RootStack() {
   const { signedIn, ready } = useStore();
+
   // Wait until we know whether someone is signed in, so returning users don't see sign-up flash by.
   if (!ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   return (
@@ -30,7 +31,10 @@ function RootStack() {
         <Stack.Screen name="host/[id]/index" />
         <Stack.Screen name="host/[id]/scanner" options={{ presentation: 'fullScreenModal' }} />
         <Stack.Screen name="host/[id]/report" />
+        <Stack.Screen name="host/[id]/edit" />
       </Stack.Protected>
+      {/* Reachable signed in or out: it asks you to sign in first if needed. */}
+      <Stack.Screen name="door/[id]" />
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="onboarding" />
       </Stack.Protected>

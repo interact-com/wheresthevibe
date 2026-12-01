@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Button, Card, CenterMessage, ErrorText, Header, Row, Screen, Txt } from '@/components/ui';
+import { Button, Card, CenterMessage, Cover, ErrorText, Header, Row, Screen, Txt } from '@/components/ui';
 import { rand, when } from '@/lib/format';
 import { useStore } from '@/lib/store';
 import { useEvent } from '@/lib/useEvent';
@@ -22,6 +22,14 @@ export default function Checkout() {
   if (loading) return <CenterMessage title="Loading…" />;
   const tier = event?.tiers.find((t) => t.id === tierParam) ?? event?.tiers[0];
   if (!event || !tier) return <CenterMessage title="Event not found" action={<Button title="Back to Discover" onPress={() => router.replace('/')} />} />;
+  if (event.status === 'cancelled') {
+    return <CenterMessage title="This event was cancelled" action={<Button title="Back to Discover" onPress={() => router.replace('/')} />} />;
+  }
+  const left = tier.sold == null ? null : Math.max(0, tier.capacity - tier.sold);
+  const maxQty = Math.min(MAX_PER_ORDER, left ?? MAX_PER_ORDER);
+  if (left === 0) {
+    return <CenterMessage title={`${tier.name} is sold out`} action={<Button title="Back to the event" onPress={() => router.back()} />} />;
+  }
   const free = tier.price === 0;
   const total = tier.price * qty;
 
@@ -53,7 +61,7 @@ export default function Checkout() {
       <Header title="Checkout" />
       <Card>
         <Row gap={space.md}>
-          <View style={{ width: 56, height: 56, borderRadius: radius.sm, backgroundColor: event.coverColor }} />
+          <Cover event={event} style={{ width: 56, height: 56, borderRadius: radius.sm }} />
           <View style={{ flex: 1 }}>
             <Txt variant="label" style={{ fontSize: 15 }} numberOfLines={1}>
               {event.title}
@@ -79,9 +87,9 @@ export default function Checkout() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="One more"
-            disabled={qty >= MAX_PER_ORDER}
+            disabled={qty >= maxQty}
             onPress={() => setQty((q) => q + 1)}
-            style={[styles.step, qty >= MAX_PER_ORDER && { opacity: 0.4 }]}
+            style={[styles.step, qty >= maxQty && { opacity: 0.4 }]}
           >
             <Txt style={{ fontSize: 20 }}>+</Txt>
           </Pressable>

@@ -34,6 +34,9 @@ export function friendlyError(error: unknown): Error {
   if (/^HTTP 50\d|timeout|gateway/i.test(message)) return new Error('The server didn’t respond in time. Please try again in a minute.');
   if (/fetch|network/i.test(message)) return new Error('Can’t reach the server. Check your connection and try again.');
   if (/token has expired|invalid/i.test(message) && /otp|token/i.test(message)) return new Error('That code is wrong or has expired. Request a new one.');
+  if (/schema cache|bucket not found|event_staff|does not exist/i.test(message)) {
+    return new Error('This needs the latest database update (supabase/migrations/0002_phase1_finish.sql). Ask the admin to run it.');
+  }
   if (/rate limit/i.test(message)) return new Error('Too many attempts. Wait a minute and try again.');
   return new Error(message);
 }

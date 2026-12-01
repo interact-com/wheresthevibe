@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import {
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
+import type { VibeEvent } from '@/data/types';
 import { colors, fonts, radius, space } from '@/theme';
 import { Icon, type IconName } from './Icon';
 
@@ -174,6 +176,46 @@ export function Avatar({ text, size = 40 }: { text: string; size?: number }) {
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#3A3F3F', alignItems: 'center', justifyContent: 'center' }}>
       <Text style={{ fontFamily: fonts.bold, fontSize: size * 0.33, color: colors.text }}>{text || '?'}</Text>
+    </View>
+  );
+}
+
+/** The event's photo, or its colour block when there's no photo. Children sit on top. */
+export function Cover({
+  event,
+  style,
+  children,
+}: {
+  event: Pick<VibeEvent, 'coverColor' | 'coverUrl'>;
+  style?: StyleProp<ViewStyle>;
+  children?: ReactNode;
+}) {
+  return (
+    <View style={[{ backgroundColor: event.coverColor, overflow: 'hidden' }, style]}>
+      {event.coverUrl ? (
+        <Image source={{ uri: event.coverUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />
+      ) : null}
+      {children}
+    </View>
+  );
+}
+
+/** Coloured strip for states like "Cancelled". */
+export function Banner({ title, body, tone = 'warn' }: { title: string; body?: string; tone?: 'warn' | 'good' }) {
+  const fg = tone === 'warn' ? colors.warn : colors.good;
+  return (
+    <View
+      accessibilityRole="alert"
+      style={{ borderWidth: 1, borderColor: fg, backgroundColor: tone === 'warn' ? colors.warnTint : colors.goodTint, borderRadius: radius.md, padding: space.md, gap: 2 }}
+    >
+      <Txt variant="label" color={fg}>
+        {title}
+      </Txt>
+      {body ? (
+        <Txt variant="small" color={colors.textSoft}>
+          {body}
+        </Txt>
+      ) : null}
     </View>
   );
 }

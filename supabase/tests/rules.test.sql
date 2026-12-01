@@ -1,4 +1,4 @@
--- Exercises every rule in 0001_init.sql as anon, a host (H), a guest (G) and an outsider (O).
+-- Exercises every rule in 0001_init.sql and 0002_phase1_finish.sql as anon, a host (H), a guest (G) and an outsider (O).
 \set ON_ERROR_STOP 1
 \set QUIET 1
 
@@ -168,7 +168,13 @@ do $$ begin assert (select count(*) from public.list_events(-26.19, 28.03, p_min
 select pg_temp.expect_error($q$select public.buy_tickets('44444444-4444-4444-4444-444444444444', 1)$q$, 'cancelled');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', true);
 do $$ begin
-  assert (select count(*) from public.list_events(-26.19, 28.03, p_ids => array['22222222-2222-2222-2222-222222222222'::uuid])) = 0, 'guest sees cancelled';
+  -- the guest holds a ticket, so they can still open it and see it was cancelled
+  assert (select status from public.list_events(-26.19, 28.03, p_ids => array['22222222-2222-2222-2222-222222222222'::uuid])) = 'cancelled', 'holder sees cancelled';
+  assert not exists (select 1 from public.list_events(-26.19, 28.03) where id = '22222222-2222-2222-2222-222222222222'), 'cancelled in Discover';
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', true);
+do $$ begin
+  assert (select count(*) from public.list_events(-26.19, 28.03, p_ids => array['22222222-2222-2222-2222-222222222222'::uuid])) = 0, 'outsider sees cancelled';
   assert not exists (select 1 from public.list_events(-26.19, 28.03) where id = '22222222-2222-2222-2222-222222222222'), 'cancelled in Discover';
 end $$;
 rollback;
@@ -183,6 +189,100 @@ do $$ declare n int; begin
   get diagnostics n = row_count;
   assert n = 0, 'edited someone else''s profile';
 end $$;
+rollback;
+
+\echo '12. event photos go in your own folder'
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+insert into storage.objects (bucket_id, name) values ('event-photos', '00000000-0000-0000-0000-00000000000a/cover.jpg');
+select pg_temp.expect_error($q$insert into storage.objects (bucket_id, name) values ('event-photos', '00000000-0000-0000-0000-00000000000b/cover.jpg')$q$, 'row-level security');
+update public.events set cover_url = 'https://example.supabase.co/storage/v1/object/public/event-photos/x.jpg' where id = '11111111-1111-1111-1111-111111111111';
+select pg_temp.expect_error($q$update public.events set cover_url = 'javascript:alert(1)' where id = '11111111-1111-1111-1111-111111111111'$q$, 'check constraint');
+do $$ begin
+  assert (select cover_url from public.list_events(-26.19, 28.03, p_mine => true) where id = '11111111-1111-1111-1111-111111111111') like 'https://%', 'cover_url listed';
+  assert (select (tiers -> 0 ->> 'sold')::int from public.list_events(-26.19, 28.03, p_mine => true) where id = '11111111-1111-1111-1111-111111111111') = 1, 'sold count';
+end $$;
+rollback;
+
+\echo '13. sold ticket types are protected; events with tickets cannot be deleted'
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+select pg_temp.expect_error($q$delete from public.ticket_tiers where id = '33333333-3333-3333-3333-333333333333'$q$, 'can''t be removed');
+select pg_temp.expect_error($q$update public.ticket_tiers set price = 10 where id = '33333333-3333-3333-3333-333333333333'$q$, 'price can''t change');
+select pg_temp.expect_error($q$update public.ticket_tiers set capacity = 0 where id = '33333333-3333-3333-3333-333333333333'$q$, 'capacity');
+update public.ticket_tiers set capacity = 3, name = 'General admission' where id = '33333333-3333-3333-3333-333333333333';
+insert into public.ticket_tiers (event_id, name, price, capacity) values ('11111111-1111-1111-1111-111111111111', 'VIP', 200, 5);
+do $$ declare n int; begin
+  delete from public.events where id = '11111111-1111-1111-1111-111111111111';
+  get diagnostics n = row_count;
+  assert n = 0, 'deleted an event with tickets';
+end $$;
+insert into public.events (id, host_name, title, category, starts_at, ends_at, venue_name, latitude, longitude)
+values ('55555555-5555-5555-5555-555555555555', 'Host H', 'Draft', 'Party', now() + interval '1 day', now() + interval '2 days', 'x', -26.19, 28.03);
+insert into public.ticket_tiers (event_id, name, price, capacity) values ('55555555-5555-5555-5555-555555555555', 'Entry', 50, 10);
+update public.ticket_tiers set price = 60 where event_id = '55555555-5555-5555-5555-555555555555';
+delete from public.events where id = '55555555-5555-5555-5555-555555555555';
+do $$ begin assert not exists (select 1 from public.events where id = '55555555-5555-5555-5555-555555555555'), 'empty event delete'; end $$;
+commit;
+
+\echo '14. door staff'
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', true);
+select code as g_code2 from public.buy_tickets('33333333-3333-3333-3333-333333333333', 1) \gset
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+select public.get_door_code('11111111-1111-1111-1111-111111111111') as door_code \gset
+commit;
+select set_config('wtv.g_code2', :'g_code2', false), set_config('wtv.door_code', :'door_code', false) \gset
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+do $$ begin
+  assert public.get_door_code('11111111-1111-1111-1111-111111111111') = current_setting('wtv.door_code'), 'code is stable';
+  assert current_setting('wtv.door_code') ~ '^[A-HJ-NP-Z2-9]{8}$', 'door code format';
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', true);
+select pg_temp.expect_error($q$select public.get_door_code('11111111-1111-1111-1111-111111111111')$q$, 'Only the host');
+select pg_temp.expect_error($q$select * from public.door_team('11111111-1111-1111-1111-111111111111')$q$, 'Only the host');
+select pg_temp.expect_error($q$select * from public.event_door_codes$q$, 'permission denied');
+select pg_temp.expect_error(format($q$select public.check_in('11111111-1111-1111-1111-111111111111', %L)$q$, current_setting('wtv.g_code2')), 'Only the host or door staff');
+select pg_temp.expect_error($q$select public.join_door_team('11111111-1111-1111-1111-111111111111', 'WRONGCODE')$q$, 'wrong or has been reset');
+do $$ declare r jsonb; begin
+  assert (select count(*) from public.tickets) = 0, 'outsider sees guest list before joining';
+  perform public.join_door_team('11111111-1111-1111-1111-111111111111', lower(current_setting('wtv.door_code')));
+  assert (select count(*) from public.tickets where event_id = '11111111-1111-1111-1111-111111111111') = 2, 'staff sees guest list';
+  assert (select count(*) from public.tickets where event_id = '22222222-2222-2222-2222-222222222222') = 0, 'staff sees other events';
+  assert (select count(*) from public.event_staff) = 1, 'staff sees own row';
+  r := public.check_in('11111111-1111-1111-1111-111111111111', current_setting('wtv.g_code2'));
+  assert r ->> 'status' = 'valid', 'staff scan ' || r::text;
+  assert (select scanned_by from public.tickets where code = current_setting('wtv.g_code2')) = '00000000-0000-0000-0000-00000000000c', 'scanned_by';
+end $$;
+select pg_temp.expect_error(format($q$select public.check_in('22222222-2222-2222-2222-222222222222', %L)$q$, current_setting('wtv.other_code')), 'Only the host or door staff');
+-- host sees the team, resets the code, removes the staff member
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+do $$ begin
+  assert (select count(*) from public.door_team('11111111-1111-1111-1111-111111111111')) = 1, 'team size';
+  assert public.reset_door_code('11111111-1111-1111-1111-111111111111') <> current_setting('wtv.door_code'), 'reset gives a new code';
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', true);
+select pg_temp.expect_error(format($q$select public.join_door_team('11111111-1111-1111-1111-111111111111', %L)$q$, current_setting('wtv.door_code')), 'wrong or has been reset');
+select pg_temp.expect_error($q$select public.remove_door_staff('11111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-00000000000c')$q$, 'Only the host');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+select public.remove_door_staff('11111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-00000000000c');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', true);
+select pg_temp.expect_error(format($q$select public.check_in('11111111-1111-1111-1111-111111111111', %L)$q$, current_setting('wtv.g_code2')), 'Only the host or door staff');
+commit;
+
+\echo '15. cancelling is final and stops the door'
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+update public.events set status = 'cancelled' where id = '11111111-1111-1111-1111-111111111111';
+select pg_temp.expect_error($q$update public.events set status = 'published' where id = '11111111-1111-1111-1111-111111111111'$q$, 'can''t be reopened');
+select pg_temp.expect_error($q$update public.events set title = 'Back on' where id = '11111111-1111-1111-1111-111111111111'$q$, 'no longer be edited');
+select pg_temp.expect_error(format($q$select public.check_in('11111111-1111-1111-1111-111111111111', %L)$q$, current_setting('wtv.g_code2')), 'cancelled');
 rollback;
 
 \echo 'ALL TESTS PASSED'

@@ -5,7 +5,7 @@ import type { VibeEvent } from '@/data/types';
 import { km, rand, when } from '@/lib/format';
 import { useStore } from '@/lib/store';
 import { colors, radius, space } from '@/theme';
-import { Badge, Row, Txt } from './ui';
+import { Badge, Cover, Row, Txt } from './ui';
 
 export function fromPrice(e: VibeEvent) {
   const min = Math.min(...e.tiers.map((t) => t.price));
@@ -21,7 +21,7 @@ export function EventCard({ event }: { event: VibeEvent }) {
       onPress={() => router.push({ pathname: '/event/[id]', params: { id: event.id } })}
       style={({ pressed }) => [styles.card, boosted && styles.boosted, pressed && { opacity: 0.85 }]}
     >
-      <View style={[styles.thumb, { backgroundColor: event.coverColor }]} />
+      <Cover event={event} style={styles.thumb} />
       <View style={{ flex: 1, gap: 4 }}>
         <Row gap={6}>
           {boosted ? <Badge label="Boosted" /> : null}

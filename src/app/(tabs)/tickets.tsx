@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Button, Chip, Row, Screen, Txt } from '@/components/ui';
+import { Button, Chip, Cover, Row, Screen, Txt } from '@/components/ui';
 import type { Ticket } from '@/data/types';
 import { when } from '@/lib/format';
 import { useStore } from '@/lib/store';
@@ -37,17 +37,18 @@ export default function Tickets() {
           onPress={() => router.push({ pathname: '/ticket/[id]', params: { id: ts[0]!.id } })}
           style={({ pressed }) => [styles.row, pressed && { opacity: 0.85 }]}
         >
-          <View style={[styles.thumb, { backgroundColor: event.coverColor }]} />
+          <Cover event={event} style={[styles.thumb, event.status === 'cancelled' && { opacity: 0.5 }]} />
           <View style={{ flex: 1, gap: 3 }}>
             <Txt variant="label" style={{ fontSize: 15 }} numberOfLines={1}>
               {event.title}
             </Txt>
-            <Txt variant="small" color={colors.muted}>
+            <Txt variant="small" color={event.status === 'cancelled' ? colors.warn : colors.muted}>
+              {event.status === 'cancelled' ? 'Cancelled · ' : ''}
               {when(event.startsAt)} · {ts.length} {ts.length === 1 ? 'ticket' : 'tickets'}
             </Txt>
           </View>
           <Txt variant="small" bold color={colors.accent}>
-            {tab === 'Past' ? 'Rate' : 'Show QR'}
+            {event.status === 'cancelled' ? 'View' : tab === 'Past' ? 'Rate' : 'Show QR'}
           </Txt>
         </Pressable>
       ))}

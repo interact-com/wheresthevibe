@@ -1,7 +1,10 @@
+import { router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
+import { useEffect } from 'react';
 import type { ColorValue } from 'react-native';
 
 import { Icon, type IconName } from '@/components/Icon';
+import { takePendingRedirect } from '@/lib/pendingRedirect';
 import { colors, fonts } from '@/theme';
 
 const icon =
@@ -9,6 +12,11 @@ const icon =
   ({ color }: { color: ColorValue }) => <Icon name={name} color={typeof color === 'string' ? color : colors.muted} />;
 
 export default function TabsLayout() {
+  // The tabs mount right after sign-in: finish what a link opened while signed out (e.g. a door-team link).
+  useEffect(() => {
+    const path = takePendingRedirect();
+    if (path) router.push(path as never);
+  }, []);
   return (
     <Tabs
       screenOptions={{

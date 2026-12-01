@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Where’z The Vibe",
+    "name": "Where\u2019z The Vibe",
     "slug": "wheresthevibe",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -46,6 +46,14 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "Allow $(PRODUCT_NAME) to use your location to show events near you."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Pick a cover photo for events you host.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ]
     ],

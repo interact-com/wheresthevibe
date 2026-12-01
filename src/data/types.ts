@@ -18,6 +18,8 @@ export type TicketTier = {
   /** Price in rand. 0 means free RSVP. */
   price: number;
   capacity: number;
+  /** Tickets already taken. Once above 0 the price is locked and the tier can't be removed. */
+  sold?: number;
 };
 
 export type VibeEvent = {
@@ -36,6 +38,8 @@ export type VibeEvent = {
   description: string;
   tiers: TicketTier[];
   coverColor: string;
+  /** Photo shown on cards and the event page. The colour is used when there's none. */
+  coverUrl?: string;
   /** Host's average vibe rating across past events, if any. */
   hostRating?: number;
   /** Set while a Vibe Boost is running. */
@@ -90,3 +94,5 @@ export type AppNotification = {
   at: string;
   eventId?: string;
 };
+
+export type DoorStaff = { userId: string; name: string; joinedAt: string };

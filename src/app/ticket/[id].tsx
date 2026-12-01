@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 
-import { Button, CenterMessage, Header, Row, Screen, Txt } from '@/components/ui';
+import { Banner, Button, CenterMessage, Header, Row, Screen, Txt } from '@/components/ui';
 import { when } from '@/lib/format';
 import { useStore } from '@/lib/store';
 import { colors, fonts, radius, space } from '@/theme';
@@ -20,6 +20,7 @@ export default function TicketScreen() {
   const group = tickets.filter((t) => t.eventId === ticket.eventId && t.purchasedAt === ticket.purchasedAt);
   const position = group.findIndex((t) => t.id === ticket.id) + 1;
   const ended = new Date(event.endsAt).getTime() < Date.now();
+  const cancelled = event.status === 'cancelled';
 
   const directions = () => {
     const { latitude: lat, longitude: lng } = event;
@@ -33,7 +34,8 @@ export default function TicketScreen() {
   return (
     <Screen>
       <Header title="My ticket" subtitle={group.length > 1 ? `Ticket ${position} of ${group.length}` : undefined} onBack={() => router.replace('/tickets')} />
-      <View style={styles.ticket}>
+      {cancelled ? <Banner title="This event was cancelled" body="The host cancelled it, so this ticket won’t be scanned. Refunds come with payments." /> : null}
+      <View style={[styles.ticket, cancelled && { opacity: 0.55 }]}>
         <View style={styles.ticketTop}>
           <Txt variant="caption" bold color={colors.accentInk} style={{ letterSpacing: 0.8, textTransform: 'uppercase' }}>
             {tier?.name ?? 'Ticket'}
@@ -69,7 +71,7 @@ export default function TicketScreen() {
           onPress={() => router.replace({ pathname: '/ticket/[id]', params: { id: group[position % group.length]!.id } })}
         />
       ) : null}
-      {ticket.scannedAt ? (
+      {cancelled ? null : ticket.scannedAt ? (
         <Button title="Rate the vibe" kind="outline" onPress={() => router.push({ pathname: '/rate/[id]', params: { id: event.id } })} />
       ) : (
         <Txt variant="small" color={colors.muted} style={{ textAlign: 'center' }}>

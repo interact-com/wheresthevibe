@@ -21,7 +21,7 @@ In live mode you sign in with your email and the code it sends you. In demo mode
 Do this once. Until it's done the app stays in demo mode.
 
 1. **Create a project** at supabase.com (free plan). Pick the region closest to South Africa, and save the database password somewhere safe.
-2. **Create the database.** In the dashboard open **SQL Editor → New query**, paste all of `supabase/migrations/0001_init.sql`, and click **Run**. Then do the same with `supabase/seed.sql` to add the demo events around Braamfontein (run it again any time to refresh their dates).
+2. **Create the database.** In the dashboard open **SQL Editor → New query**, paste all of `supabase/migrations/0001_init.sql`, and click **Run**. Then do the same with `supabase/migrations/0002_phase1_finish.sql` (event photos, editing rules, door team), and finally `supabase/seed.sql` to add the demo events around Braamfontein (run the seed again any time to refresh their dates). Each migration runs **once**, in number order; when a new one appears in the folder, run just that one.
 3. **Make sign-in emails show a code.** Go to **Authentication → Emails → Templates → Magic Link** and use something like:
 
    ```html
@@ -39,21 +39,34 @@ Do this once. Until it's done the app stays in demo mode.
    Then **Deploys → Trigger deploy → Deploy site**. The keys are built into the site, so every change to them needs a new deploy.
 
    Netlify's secret scanner would normally stop the build when it finds these values in the site; `netlify.toml` tells it they're public on purpose. Don't mark them as secret in Netlify and don't commit them to git.
-7. **On your computer**, copy `.env.example` to `.env` and paste the same two values.
+7. **On your computer**, copy `.env.example` to `.env` and paste the keys of your **test** project (see below).
+
+#### Keep a test database and a live database
+
+Once real people use the site, don't test on the same database. Make a second free Supabase project (e.g. `wtv-test`), run the same SQL files in it, and set up its email template and URLs the same way.
+
+| | Database | Keys go in |
+| --- | --- | --- |
+| Trying things on your computer | `wtv-test` | `.env` on your computer |
+| The Netlify site people use | the live project | Netlify environment variables |
+
+When a new migration file appears, run it on `wtv-test` first, check the app, then run it on the live project.
 
 Supabase's built-in email sender only allows a few emails an hour. Before the pilot, connect your own email service under **Authentication → Emails → SMTP Settings** (for example Resend or Brevo).
 
 ### How the data is protected
 
-Every rule lives in the database (`supabase/migrations/0001_init.sql`), so a modified app can't get around it:
+Every rule lives in the database (`supabase/migrations/`), so a modified app can't get around it:
 
 - Anyone can see published events; hosts manage only their own.
 - Tickets are created only by `buy_tickets()`, which checks capacity and gives each ticket a random code.
-- Only an event's host can scan its tickets, and each ticket scans once (`check_in()`).
+- Only an event's host or its door team can scan its tickets, and each ticket scans once (`check_in()`). Hosts add door staff with a link holding a random code (`join_door_team()`); a new link stops the old one working, and the host can remove people.
+- Once tickets are sold, a ticket type's price is locked, it can't be removed, and its capacity can't drop below what's sold. Events with tickets can only be cancelled, not deleted, and a cancelled event stays cancelled.
+- Event photos go in the public `event-photos` storage bucket (JPEG/PNG/WebP, max 5 MB), and each host can only upload into their own folder.
 - Only people whose ticket was scanned can rate an event, once each (`rate_event()`).
 - Guests see only their own tickets; hosts see their own guest lists; profiles are private.
 
-`supabase/tests/rules.test.sql` checks all of this. To run it you need PostgreSQL 16 with PostGIS: create a database called `wtv`, then run `supabase/tests/supabase_stub.sql`, the migration, `supabase/seed.sql` and the test file in that order.
+`supabase/tests/rules.test.sql` checks all of this. To run it you need PostgreSQL 16 with PostGIS: create a database called `wtv`, then run `supabase/tests/supabase_stub.sql`, `0001_init.sql`, `supabase/seed.sql`, `0002_phase1_finish.sql` and the test file in that order.
 
 ## Deploy on Netlify
 
@@ -84,7 +97,8 @@ This opens the app at http://localhost:8081. Use your browser’s phone view (De
 | Flow | Screens |
 | --- | --- |
 | Attendee | Sign up + interests → Discover (map + list, search, filters) → Event → Checkout → QR ticket → Rate the vibe |
-| Host | Host tab → Create event → Dashboard (sales, payout after 7%, Vibe Boost, guest list) → Door scanner → Vibe report |
+| Host | Host tab → Create event (cover photo, map pin, several ticket types) → Dashboard (sales, payout after 7%, edit, cancel, Vibe Boost, door team link, guest list) → Door scanner → Vibe report |
+| Door staff | Open the host's door link → sign in → scanner for that event only (also listed on their Host tab) |
 | Other | Notifications, Profile |
 
 To test the door scanner, buy a ticket on one phone and scan its QR with the scanner on another, or type the ticket’s code (e.g. `WTV-7K2Q-91`) into the scanner’s code box. Scanning the same ticket twice shows “Already used”.
@@ -103,7 +117,8 @@ src/
     checkout/[id].tsx  Checkout
     ticket/[id].tsx    QR ticket
     rate/[id].tsx      Rate the vibe
-    host/[id]/         Host dashboard, door scanner, vibe report
+    host/[id]/         Host dashboard, edit, door scanner, vibe report
+    door/[id].tsx      Joining an event's door team from the host's link
     onboarding.tsx     Sign up
     notifications.tsx
   components/          Shared UI (buttons, chips, cards, icons)
@@ -121,10 +136,9 @@ supabase/
 
 ## Next steps
 
-1. **Rest of Phase 1:** event photos, map pin picker, edit and cancel events, live check-in count for more than one door person.
-2. **Payments.** Pick Paystack, Yoco or PayFast. Tickets should be issued by the server after a successful payment webhook, with a signed code in the QR.
+1. **Payments.** Pick Paystack, Yoco or PayFast. Tickets should be issued by the server after a successful payment webhook, with a signed code in the QR.
+2. **Refunds** for cancelled events (comes with payments).
 3. **Push notifications** for Vibe Boost alerts and “rate the vibe” prompts (Expo Notifications).
-4. **Event photos** and a map pin picker when creating an event.
-5. **App stores (later).** The same code also builds as native iPhone and Android apps with EAS. Google Maps then needs an Android API key in `app.json`.
+4. **App stores (later).** The same code also builds as native iPhone and Android apps with EAS. Google Maps then needs an Android API key in `app.json`.
 
 Later features from the business case (video clips, live footage requests, messages, venue marketplace) are designed but not built yet.

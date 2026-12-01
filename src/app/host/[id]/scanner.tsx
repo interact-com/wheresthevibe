@@ -28,10 +28,18 @@ export default function Scanner() {
       .then((t) => setCounts({ inside: t.filter((x) => x.scannedAt).length, sold: t.length }))
       .catch(() => {});
   }, [id, ticketsFor]);
-  useEffect(loadCounts, [loadCounts]);
+  // Counts include scans from the rest of the door team, so refresh them every 10 seconds.
+  useEffect(() => {
+    loadCounts();
+    const timer = setInterval(loadCounts, 10_000);
+    return () => clearInterval(timer);
+  }, [loadCounts]);
 
   if (loading) return <CenterMessage title="Loading…" />;
   if (!event) return <CenterMessage title="Event not found" action={<Button title="Your events" onPress={() => router.replace('/host')} />} />;
+  if (event.status === 'cancelled') {
+    return <CenterMessage title="This event was cancelled" body="There’s nothing to scan." action={<Button title="Your events" onPress={() => router.replace('/host')} />} />;
+  }
   const { inside, sold } = counts;
 
   const handle = async (code: string) => {
@@ -55,8 +63,13 @@ export default function Scanner() {
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       <Row style={{ justifyContent: 'space-between', paddingHorizontal: space.xl }}>
-        <IconButton name="close" label="Close scanner" onPress={() => router.back()} />
-        <Txt variant="heading">Door scanner</Txt>
+        <IconButton name="close" label="Close scanner" onPress={() => (router.canGoBack() ? router.back() : router.replace('/host'))} />
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <Txt variant="heading">Door scanner</Txt>
+          <Txt variant="caption" color={colors.muted} numberOfLines={1}>
+            {event.title}
+          </Txt>
+        </View>
         <View style={styles.counter}>
           <Txt variant="label">
             {inside} / {sold} in
