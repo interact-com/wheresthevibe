@@ -46,3 +46,4 @@ Claude outputs/
 # Supabase keys: set them in Netlify and in your local .env (see .env.example)
 .env
 .env.production
+.env.example
