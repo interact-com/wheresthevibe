@@ -23,10 +23,15 @@ export const supabase: SupabaseClient | null =
 
 /** Turns Supabase / Postgres errors into a sentence we can show people. */
 export function friendlyError(error: unknown): Error {
+  const status = typeof error === 'object' && error && 'status' in error ? Number((error as { status: unknown }).status) : 0;
+  if (status === 504 || status === 502 || status === 503) {
+    return new Error('The server didn’t respond in time. Please try again in a minute.');
+  }
   const message =
     typeof error === 'object' && error && 'message' in error && typeof (error as { message: unknown }).message === 'string'
       ? (error as { message: string }).message
       : 'Something went wrong';
+  if (/^HTTP 50\d|timeout|gateway/i.test(message)) return new Error('The server didn’t respond in time. Please try again in a minute.');
   if (/fetch|network/i.test(message)) return new Error('Can’t reach the server. Check your connection and try again.');
   if (/token has expired|invalid/i.test(message) && /otp|token/i.test(message)) return new Error('That code is wrong or has expired. Request a new one.');
   if (/rate limit/i.test(message)) return new Error('Too many attempts. Wait a minute and try again.');
