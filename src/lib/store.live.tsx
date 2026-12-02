@@ -2,6 +2,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { Category, DoorStaff, Rating, RatingTag, Ticket, VibeEvent } from '@/data/types';
+import { NEARBY_RADIUS_KM } from '@/data/sample';
 import { distanceKm } from './geo';
 import { base64ToBytes, randomId } from './photo';
 import { StoreContext, type NewEvent, type ScanResult, type Store } from './store';
@@ -163,7 +164,7 @@ export function LiveStoreProvider({ client, children }: { client: SupabaseClient
   }, []);
 
   const listEvents = useCallback(
-    async (args: { p_ids?: string[]; p_mine?: boolean } = {}) => {
+    async (args: { p_ids?: string[]; p_mine?: boolean; p_radius_km?: number } = {}) => {
       const here = locationRef.current;
       const { data, error } = await client.rpc('list_events', { p_lat: here.latitude, p_lng: here.longitude, ...args });
       if (error) throw friendlyError(error);
@@ -175,7 +176,7 @@ export function LiveStoreProvider({ client, children }: { client: SupabaseClient
   );
 
   const loadNearby = useCallback(async () => {
-    const rows = await listEvents();
+    const rows = await listEvents({ p_radius_km: NEARBY_RADIUS_KM });
     setNearbyIds(rows.map((r) => r.id));
   }, [listEvents]);
 

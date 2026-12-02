@@ -8,6 +8,9 @@ export const BOOST_OPTIONS: BoostOption[] = [
 ];
 export const TICKET_COMMISSION = 0.07;
 
+/** How far "Near you" on Discover reaches. */
+export const NEARBY_RADIUS_KM = 100;
+
 /** Pilot area. Used as the map's starting point and when location is denied. */
 export const BRAAMFONTEIN = { latitude: -26.1929, longitude: 28.0305 };
 

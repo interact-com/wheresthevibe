@@ -105,7 +105,7 @@ To test the door scanner, buy a ticket on one phone and scan its QR with the sca
 
 Event address: hosts search for the venue or street address and pick from suggestions, and the map pin jumps there. Moving the pin fills in the address at that spot. Address search uses [Photon](https://photon.komoot.io) (free, OpenStreetMap data, fair use); for a big launch, switch to a paid geocoder in `src/lib/geocode.ts`.
 
-Location: the app asks for your location and shows events within 25 km of where you are, following you as you move. If you say no, it uses Braamfontein (the pilot area) and says so on Discover, with a Try again button.
+Location: the app asks for your location and shows events within 100 km of where you are (`NEARBY_RADIUS_KM` in `src/data/sample.ts`), following you as you move. If you say no, it uses Braamfontein (the pilot area) and says so on Discover, with a Try again button.
 
 The map uses [Leaflet](https://leafletjs.com) with OpenStreetMap’s free tiles, darkened to match the app. They’re fine for a pilot (light use, with the credit shown); for a public launch with lots of traffic, switch to a paid tile provider such as MapTiler or Stadia Maps (a few lines in `src/components/MapTiles.web.tsx`).
 
