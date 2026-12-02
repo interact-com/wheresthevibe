@@ -2,18 +2,16 @@ import 'leaflet/dist/leaflet.css';
 
 import L from 'leaflet';
 import { useMemo } from 'react';
-import { MapContainer, Marker, TileLayer } from 'react-leaflet';
+import { MapContainer, Marker } from 'react-leaflet';
 import { StyleSheet, View } from 'react-native';
 
 import { colors, fonts, radius } from '@/theme';
 import type { EventMapProps } from './EventMap';
 import { fromPrice } from './EventCard';
+import { MapTiles } from './MapTiles.web';
 
-// Browser map: Leaflet with CARTO's dark OpenStreetMap tiles.
-// (react-native-maps, used on phones, has no web version.)
-const TILES = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+// Browser map: Leaflet (react-native-maps, used on phones, has no web version).
+
 
 function escapeHtml(text: string) {
   return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -63,7 +61,7 @@ export function EventMap({ events, center, isBoosted, onPressEvent }: EventMapPr
         attributionControl
         zoomControl={false}
       >
-        <TileLayer url={TILES} attribution={ATTRIBUTION} subdomains="abcd" maxZoom={19} />
+        <MapTiles />
         <Marker position={[center.latitude, center.longitude]} icon={meIcon} interactive={false} keyboard={false} />
         {events.map((e) => (
           <Marker

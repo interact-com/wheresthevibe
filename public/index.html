@@ -36,6 +36,10 @@
         margin: 0 auto;
       }
       /* Map credit line in the app's dark colours */
+      /* Dark look for the OpenStreetMap tiles (see src/components/MapTiles.web.tsx) */
+      .leaflet-tile-pane .wtv-dark-tiles {
+        filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85) saturate(0.4);
+      }
       #root .leaflet-container .leaflet-control-attribution {
         background: rgba(14, 15, 15, 0.75);
         color: #a3a8a8;

@@ -2,15 +2,13 @@ import 'leaflet/dist/leaflet.css';
 
 import L from 'leaflet';
 import { useEffect } from 'react';
-import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet';
+import { MapContainer, Marker, useMap, useMapEvents } from 'react-leaflet';
 import { StyleSheet, View } from 'react-native';
 
 import { colors, radius } from '@/theme';
+import { MapTiles } from './MapTiles.web';
 import type { PinPickerProps } from './PinPicker';
 
-const TILES = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
 
 const pinIcon = L.divIcon({
   className: '',
@@ -45,7 +43,7 @@ export function PinPicker({ value, onChange }: PinPickerProps) {
         zoomControl
         attributionControl
       >
-        <TileLayer url={TILES} attribution={ATTRIBUTION} subdomains="abcd" maxZoom={19} />
+        <MapTiles />
         <ClickToMove onChange={onChange} />
         <FollowPin value={value} />
         <Marker

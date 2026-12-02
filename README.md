@@ -105,7 +105,7 @@ To test the door scanner, buy a ticket on one phone and scan its QR with the sca
 
 Location: the browser asks for your location. If you say no, or you’re more than 50 km from Johannesburg, the app uses Braamfontein so the sample events show up.
 
-The map uses [Leaflet](https://leafletjs.com) with free CARTO / OpenStreetMap tiles. That’s fine for a prototype; for a public launch, check CARTO’s usage terms or switch to a paid map provider.
+The map uses [Leaflet](https://leafletjs.com) with OpenStreetMap’s free tiles, darkened to match the app. They’re fine for a pilot (light use, with the credit shown); for a public launch with lots of traffic, switch to a paid tile provider such as MapTiler or Stadia Maps (a few lines in `src/components/MapTiles.web.tsx`).
 
 ## Project layout
 
