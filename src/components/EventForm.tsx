@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { TICKET_COMMISSION } from '@/data/sample';
@@ -94,7 +94,16 @@ export function EventForm({ title: heading, initial, submitLabel, busyLabel, onS
   const [end, setEnd] = useState(initial ? hhmm(initial.endsAt) : '23:00');
   const [venue, setVenue] = useState(initial?.venueName ?? '');
   const [area, setArea] = useState(initial?.area ?? '');
-  const [pin, setPin] = useState<LatLng>(initial ? { latitude: initial.latitude, longitude: initial.longitude } : location);
+  const [pin, setPinState] = useState<LatLng>(initial ? { latitude: initial.latitude, longitude: initial.longitude } : location);
+  const pinMoved = useRef(!!initial);
+  const setPin = (next: LatLng) => {
+    pinMoved.current = true;
+    setPinState(next);
+  };
+  // A new event starts where you are: follow your location until you place the pin yourself.
+  useEffect(() => {
+    if (!pinMoved.current) setPinState(location);
+  }, [location]);
   const [category, setCategory] = useState<Category>(initial?.category ?? 'Party');
   const [description, setDescription] = useState(initial?.description ?? '');
   const [tiers, setTiers] = useState<TierDraft[]>(

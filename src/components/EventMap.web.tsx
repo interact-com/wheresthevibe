@@ -1,8 +1,8 @@
 import 'leaflet/dist/leaflet.css';
 
 import L from 'leaflet';
-import { useMemo } from 'react';
-import { MapContainer, Marker } from 'react-leaflet';
+import { useEffect, useMemo } from 'react';
+import { MapContainer, Marker, useMap } from 'react-leaflet';
 import { StyleSheet, View } from 'react-native';
 
 import { colors, fonts, radius } from '@/theme';
@@ -41,6 +41,15 @@ function boostedIcon(label: string) {
   });
 }
 
+/** Moves the map when your location arrives or changes (MapContainer only uses `center` once). */
+function FollowCenter({ center }: { center: EventMapProps['center'] }) {
+  const map = useMap();
+  useEffect(() => {
+    map.setView([center.latitude, center.longitude], map.getZoom(), { animate: true });
+  }, [map, center.latitude, center.longitude]);
+  return null;
+}
+
 export function EventMap({ events, center, isBoosted, onPressEvent }: EventMapProps) {
   const boostedIcons = useMemo(
     () =>
@@ -62,6 +71,7 @@ export function EventMap({ events, center, isBoosted, onPressEvent }: EventMapPr
         zoomControl={false}
       >
         <MapTiles />
+        <FollowCenter center={center} />
         <Marker position={[center.latitude, center.longitude]} icon={meIcon} interactive={false} keyboard={false} />
         {events.map((e) => (
           <Marker

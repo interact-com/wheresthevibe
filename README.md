@@ -103,7 +103,7 @@ This opens the app at http://localhost:8081. Use your browser’s phone view (De
 
 To test the door scanner, buy a ticket on one phone and scan its QR with the scanner on another, or type the ticket’s code (e.g. `WTV-7K2Q-91`) into the scanner’s code box. Scanning the same ticket twice shows “Already used”.
 
-Location: the browser asks for your location. If you say no, or you’re more than 50 km from Johannesburg, the app uses Braamfontein so the sample events show up.
+Location: the app asks for your location and shows events within 25 km of where you are, following you as you move. If you say no, it uses Braamfontein (the pilot area) and says so on Discover, with a Try again button.
 
 The map uses [Leaflet](https://leafletjs.com) with OpenStreetMap’s free tiles, darkened to match the app. They’re fine for a pilot (light use, with the credit shown); for a public launch with lots of traffic, switch to a paid tile provider such as MapTiler or Stadia Maps (a few lines in `src/components/MapTiles.web.tsx`).
 

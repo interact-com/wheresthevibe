@@ -2,6 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 
 import type { AppNotification, BoostOption, DoorStaff, Rating, Ticket, VibeEvent } from '@/data/types';
 import type { LatLng } from './geo';
+import type { LocationStatus } from './useLocation';
 import { supabase } from './supabase';
 
 // One interface, two implementations:
@@ -39,6 +40,9 @@ export type Store = {
 
   location: LatLng;
   locationSource: 'device' | 'default';
+  locationStatus: LocationStatus;
+  /** Ask for location again (e.g. after allowing it in the browser's settings). */
+  retryLocation: () => void;
 
   /** Every event the app has loaded (Discover, your tickets, your hosted events). */
   events: VibeEvent[];

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { EventCard } from '@/components/EventCard';
 import { EventMap } from '@/components/EventMap';
@@ -36,7 +36,7 @@ function matches(e: VibeEvent, filter: Filter, query: string) {
 }
 
 export default function Discover() {
-  const { nearbyEvents, isBoosted, getEvent, location, loading, refresh } = useStore();
+  const { nearbyEvents, isBoosted, getEvent, location, locationSource, locationStatus, retryLocation, loading, refresh } = useStore();
   const [filter, setFilter] = useState<Filter>('All');
   const [query, setQuery] = useState('');
   const events = useMemo(() => nearbyEvents().filter((e) => matches(e, filter, query)), [nearbyEvents, filter, query]);
@@ -75,6 +75,26 @@ export default function Discover() {
             <Chip key={f} label={f} selected={filter === f} onPress={() => setFilter(f)} />
           ))}
         </ScrollView>
+
+        {locationSource === 'default' ? (
+          <View style={styles.locationNote}>
+            <Icon name="pin" size={18} color={colors.warn} />
+            <Txt variant="small" color={colors.textSoft} style={{ flex: 1 }}>
+              {locationStatus === 'locating'
+                ? 'Finding your location…'
+                : locationStatus === 'denied'
+                  ? 'Location is off, so you’re seeing Braamfontein. Allow location for this site in your browser or phone settings, then tap Try again.'
+                  : 'Couldn’t get your location, so you’re seeing Braamfontein.'}
+            </Txt>
+            {locationStatus === 'locating' ? null : (
+              <Pressable accessibilityRole="button" onPress={retryLocation} hitSlop={8}>
+                <Txt variant="small" bold color={colors.accent}>
+                  Try again
+                </Txt>
+              </Pressable>
+            )}
+          </View>
+        ) : null}
 
         <EventMap
           events={events}
@@ -121,6 +141,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.md,
+  },
+  locationNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: space.md,
+    backgroundColor: colors.warnTint,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: '#4A3418',
   },
   searchInput: { flex: 1, color: colors.text, fontFamily: fonts.body, fontSize: 15 },
 });

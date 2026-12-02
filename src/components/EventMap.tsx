@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import MapView, { Marker, type MapStyleElement } from 'react-native-maps';
 
@@ -16,9 +17,15 @@ export type EventMapProps = {
 };
 
 export function EventMap({ events, center, isBoosted, onPressEvent }: EventMapProps) {
+  const mapRef = useRef<MapView>(null);
+  // Follow your location when it arrives or changes (initialRegion is only used once).
+  useEffect(() => {
+    mapRef.current?.animateToRegion({ ...center, latitudeDelta: 0.035, longitudeDelta: 0.035 }, 400);
+  }, [center.latitude, center.longitude]);
   return (
     <View style={styles.wrap}>
       <MapView
+        ref={mapRef}
         style={StyleSheet.absoluteFill}
         initialRegion={{ ...center, latitudeDelta: 0.035, longitudeDelta: 0.035 }}
         showsUserLocation

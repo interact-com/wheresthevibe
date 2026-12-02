@@ -60,7 +60,7 @@ export default function Profile() {
       <Txt variant="caption" color={colors.muted}>
         {locationSource === 'device'
           ? 'Showing events near your current location.'
-          : `Showing events around Braamfontein (${location.latitude.toFixed(3)}, ${location.longitude.toFixed(3)}).`}
+          : `Location is off, so you’re seeing events around Braamfontein (${location.latitude.toFixed(3)}, ${location.longitude.toFixed(3)}).`}
       </Txt>
       <View style={{ borderTopWidth: 1, borderTopColor: colors.divider }}>
         <LinkRow label="My tickets" href="/tickets" />
