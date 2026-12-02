@@ -175,15 +175,15 @@ Netlify builds the site from GitHub (`netlify.toml`: `npx expo export --platform
 
 ### Sign-in
 
-1. You enter your email; Supabase emails a 6-digit code (the email template shows `{{ .Token }}`) and a sign-in link.
-2. The code is checked **as soon as all 6 digits are in**, with no button to press. Ways it gets there:
+1. You enter your email; Supabase emails an 8-digit code (the email template shows `{{ .Token }}`) and a sign-in link.
+2. The code is checked **as soon as all 8 digits are in**, with no button to press. Ways it gets there:
    - **iPhone/iPad/Mac (Safari):** the keyboard offers the code from the Mail app ("From Mail"); one tap fills it in and signs you in.
-   - **Paste code** button: copy the code (or the whole email) and tap it; the app finds the 6 digits.
+   - **Paste code** button: copy the code (or the whole email) and tap it; the app finds the 8 digits.
    - **Coming back with the code copied:** in browsers that already allow the site to read the clipboard (e.g. Chrome after you've allowed it once), the code fills in by itself when you switch back to the app.
    - **Tap the link in the email** on the same phone and browser: the sign-in page that's waiting signs in by itself.
 
    Browsers can't read your inbox, so a fully hands-free fill isn't possible on the web; the native apps can do more later.
-   The code length in the app (`CODE_LENGTH` in `src/app/onboarding.tsx`) must match Supabase's **Authentication → Providers → Email → Email OTP Length** (6).
+   The code length in the app (`CODE_LENGTH` in `src/app/onboarding.tsx`) must match Supabase's **Authentication → Providers → Email → Email OTP Length** (8).
 3. Supabase signs you in and the session is kept in the browser.
 3. First time only: you pick a display name and interests. Hosts see your display name on guest lists, never your email.
 

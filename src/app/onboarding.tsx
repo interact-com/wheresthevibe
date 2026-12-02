@@ -8,7 +8,7 @@ import { colors, fonts, radius, space } from '@/theme';
 const INTERESTS = ['Amapiano', 'Hip hop', 'Gaming', 'Home cell', 'Food & markets', 'House parties', 'Comedy', 'Sport'];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 /** Must match Supabase → Authentication → Providers → Email → "Email OTP Length". */
-const CODE_LENGTH = 6;
+const CODE_LENGTH = 8;
 const CODE_IN_TEXT = new RegExp(`(?:^|\\D)(\\d{${CODE_LENGTH}})(?:\\D|$)`);
 
 /** The browser can read the clipboard (Chrome and others; Safari asks with a Paste bubble). */
