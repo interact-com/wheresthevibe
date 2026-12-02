@@ -40,7 +40,9 @@ function toPlace(f: Feature): Place {
   const streetLine = [p.housenumber, p.street].filter(Boolean).join(' ');
   const name = p.name && p.name !== p.street ? p.name : '';
   const title = name || streetLine || p.city || 'Pinned location';
-  const area = p.suburb || p.district || p.locality || p.city || '';
+  // Prefer a real suburb name. Municipal wards ("Cape Town Ward 16") mean nothing to guests.
+  const district = p.district && !/\bward\b/i.test(p.district) ? p.district : '';
+  const area = p.suburb || p.locality || district || p.city || '';
   const detailParts = [name ? streetLine : '', area, p.city !== area ? p.city : '', p.city ? '' : p.state];
   const detail = [...new Set(detailParts.filter(Boolean) as string[])].join(', ');
   const address = [name, streetLine].filter(Boolean).join(', ') || title;
