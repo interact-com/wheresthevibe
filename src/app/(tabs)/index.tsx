@@ -36,7 +36,7 @@ function matches(e: VibeEvent, filter: Filter, query: string) {
 }
 
 export default function Discover() {
-  const { nearbyEvents, isBoosted, getEvent, location, locationSource, locationStatus, retryLocation, loading, refresh } = useStore();
+  const { nearbyEvents, isBoosted, getEvent, location, locationSource, locationStatus, locationAccuracyM, retryLocation, loading, refresh } = useStore();
   const [filter, setFilter] = useState<Filter>('All');
   const [query, setQuery] = useState('');
   const events = useMemo(() => nearbyEvents().filter((e) => matches(e, filter, query)), [nearbyEvents, filter, query]);
@@ -93,6 +93,13 @@ export default function Discover() {
                 </Txt>
               </Pressable>
             )}
+          </View>
+        ) : locationAccuracyM != null && locationAccuracyM > 1500 ? (
+          <View style={styles.locationNote}>
+            <Icon name="pin" size={18} color={colors.warn} />
+            <Txt variant="small" color={colors.textSoft} style={{ flex: 1 }}>
+              Your location is approximate (within about {Math.round(locationAccuracyM / 1000)} km), so distances may be off. A phone with GPS on is more precise.
+            </Txt>
           </View>
         ) : null}
 

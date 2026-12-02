@@ -37,7 +37,8 @@ export function rand(amount: number) {
 }
 
 export function km(distanceKm: number) {
-  return distanceKm < 1 ? `${Math.round(distanceKm * 1000)} m` : `${distanceKm.toFixed(1)} km`;
+  if (distanceKm < 1) return `${Math.max(10, Math.round(distanceKm * 100) * 10)} m`;
+  return distanceKm < 10 ? `${distanceKm.toFixed(1)} km` : `${Math.round(distanceKm)} km`;
 }
 
 export function ago(iso: string, now = Date.now()) {

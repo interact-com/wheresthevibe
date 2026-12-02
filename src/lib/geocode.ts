@@ -1,4 +1,4 @@
-import type { LatLng } from './geo';
+import { distanceKm, type LatLng } from './geo';
 
 // Address search and "what's the address at this pin", using Photon (photon.komoot.io):
 // free, OpenStreetMap data, built for search-as-you-type. Fair use only, so we wait until
@@ -84,4 +84,22 @@ export async function addressAt(point: LatLng, signal?: AbortSignal): Promise<Pl
   const params = new URLSearchParams({ lat: String(point.latitude), lon: String(point.longitude), limit: '1', lang: 'en' });
   const [first] = await get(`/reverse?${params}`, signal);
   return first ? { ...toPlace(first), latitude: point.latitude, longitude: point.longitude } : null;
+}
+
+const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/**
+ * Only jump to a match the host didn't choose when it's clearly what they typed (every word of
+ * the match is in their text, e.g. "60 Long Street" for "60 long street cape town") or it's
+ * close by. Otherwise a venue name like "My place" could throw the pin across the country.
+ */
+export function isConfidentMatch(query: string, place: Place, near: LatLng) {
+  return matchesTyped(query, place) || distanceKm(near, place) < 30;
+}
+
+/** Every word of the place's name or street line appears in what was typed. */
+export function matchesTyped(query: string, place: Place) {
+  const typed = new Set(words(query));
+  const title = words(place.title);
+  return title.length > 0 && title.every((w) => typed.has(w));
 }

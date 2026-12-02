@@ -41,6 +41,8 @@ export type Store = {
   location: LatLng;
   locationSource: 'device' | 'default';
   locationStatus: LocationStatus;
+  /** How precise your location is, in metres, once known. */
+  locationAccuracyM: number | null;
   /** Ask for location again (e.g. after allowing it in the browser's settings). */
   retryLocation: () => void;
 

@@ -4,7 +4,9 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps
 import { TICKET_COMMISSION } from '@/data/sample';
 import type { Category, VibeEvent } from '@/data/types';
 import type { LatLng } from '@/lib/geo';
-import { addressAt, type Place } from '@/lib/geocode';
+import { addressAt, matchesTyped, searchAddresses, type Place } from '@/lib/geocode';
+import { km } from '@/lib/format';
+import { distanceKm } from '@/lib/geo';
 import { pickCoverPhoto } from '@/lib/photo';
 import { useStore, type CoverPhoto, type NewEvent } from '@/lib/store';
 import { colors, fonts, radius, space } from '@/theme';
@@ -87,7 +89,7 @@ type Props = {
 };
 
 export function EventForm({ title: heading, initial, submitLabel, busyLabel, onSubmit, onCancel }: Props) {
-  const { location, myEvents, uploadCover } = useStore();
+  const { location, locationSource, myEvents, uploadCover } = useStore();
   const days = useMemo(() => dayOptions(initial?.startsAt), [initial?.startsAt]);
 
   const [title, setTitle] = useState(initial?.title ?? '');
@@ -98,8 +100,13 @@ export function EventForm({ title: heading, initial, submitLabel, busyLabel, onS
   const [area, setArea] = useState(initial?.area ?? '');
   const [pin, setPinState] = useState<LatLng>(initial ? { latitude: initial.latitude, longitude: initial.longitude } : location);
   const pinMoved = useRef(!!initial);
+  // Set when the host checked the pin against the address and chose to keep it.
+  const pinConfirmed = useRef(false);
+  const [pinWarning, setPinWarning] = useState<{ place: Place; km: number } | null>(null);
   const setPin = (next: LatLng) => {
     pinMoved.current = true;
+    pinConfirmed.current = false;
+    setPinWarning(null);
     setPinState(next);
   };
   // A new event starts where you are: follow your location until you place the pin yourself.
@@ -207,8 +214,28 @@ export function EventForm({ title: heading, initial, submitLabel, busyLabel, onS
       setError('That time has already passed. Pick a later time or another day.');
       return;
     }
+    // Precision: the pin must be where the address says.
+    if (!pinMoved.current && locationSource !== 'device') {
+      setError('Place the map pin: search the address above, or tap the map where the event is.');
+      return;
+    }
     setSaving(true);
     setError(null);
+    if (!venueFromMap.current && !pinConfirmed.current) {
+      // The host typed the address themselves: check the pin is actually there.
+      try {
+        const query = [venue.trim(), area.trim()].filter(Boolean).join(', ');
+        const [match] = await searchAddresses(query, pin);
+        const km = match ? distanceKm(pin, match) : 0;
+        if (match && km > 2 && matchesTyped(query, match)) {
+          setPinWarning({ place: match, km });
+          setSaving(false);
+          return;
+        }
+      } catch {
+        // Address search unavailable: don't block saving.
+      }
+    }
     try {
       const url = photo ? await uploadCover(photo) : coverUrl;
       await onSubmit({
@@ -242,6 +269,33 @@ export function EventForm({ title: heading, initial, submitLabel, busyLabel, onS
           <Txt variant="caption" color={colors.muted} style={{ textAlign: 'center' }}>
             We take {Math.round(TICKET_COMMISSION * 100)}% of ticket sales. Free events cost nothing.
           </Txt>
+          {pinWarning ? (
+            <View style={styles.warning} accessibilityRole="alert">
+              <Txt variant="small" color={colors.text}>
+                The map pin is {km(pinWarning.km)} from “{pinWarning.place.address}
+                {pinWarning.place.area ? `, ${pinWarning.place.area}` : ''}”. Guests use the pin for distance and directions.
+              </Txt>
+              <Row>
+                <Button
+                  title="Move pin there"
+                  style={{ flex: 1, minHeight: 44 }}
+                  onPress={() => {
+                    setPin(pinWarning.place);
+                    if (pinWarning.place.area && !area.trim()) setArea(pinWarning.place.area);
+                  }}
+                />
+                <Button
+                  title="Pin is right"
+                  kind="secondary"
+                  style={{ flex: 1, minHeight: 44 }}
+                  onPress={() => {
+                    pinConfirmed.current = true;
+                    setPinWarning(null);
+                  }}
+                />
+              </Row>
+            </View>
+          ) : null}
           <ErrorText message={error ?? (title && venue ? (tierProblem ?? null) : null)} />
           <Button title={saving ? busyLabel : submitLabel} disabled={!valid || saving} onPress={submit} />
         </>
@@ -476,5 +530,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
+  warning: { gap: space.sm, padding: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.warn, backgroundColor: colors.warnTint },
   tier: { backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: space.md, gap: space.sm },
 });

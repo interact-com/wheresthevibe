@@ -28,7 +28,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
   const [email, setEmail] = useState<string | null>(null);
   const [userName, setUserName] = useState(ME.name);
   const [interests, setInterests] = useState<string[]>([]);
-  const { location, source, status: locationStatus, retry: retryLocation } = useUserLocation();
+  const { location, source, status: locationStatus, accuracyM: locationAccuracyM, retry: retryLocation } = useUserLocation();
   const [events, setEvents] = useState<VibeEvent[]>(() =>
     SAMPLE_EVENTS.map((e) =>
       // One boost already running so Discover shows the boosted look.
@@ -97,6 +97,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
       location,
       locationSource: source,
       locationStatus,
+      locationAccuracyM,
       retryLocation,
       events: shownEvents,
       nearbyEvents,
@@ -209,7 +210,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
       ticketsFor: async (eventId) => tickets.filter((t) => t.eventId === eventId),
       ratingsFor: async (eventId) => ratings.filter((r) => r.eventId === eventId),
     }),
-    [signedInState, hasSession, email, userName, interests, location, source, locationStatus, retryLocation, events, shownEvents, withSold, soldByTier, doorCodes, teams, nearbyEvents, myEvents, getEvent, distanceTo, tickets, ratings],
+    [signedInState, hasSession, email, userName, interests, location, source, locationStatus, locationAccuracyM, retryLocation, events, shownEvents, withSold, soldByTier, doorCodes, teams, nearbyEvents, myEvents, getEvent, distanceTo, tickets, ratings],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

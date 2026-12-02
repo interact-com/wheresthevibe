@@ -108,7 +108,7 @@ const isLive = (e: VibeEvent) => !!e.boostedUntil && new Date(e.boostedUntil).ge
 type Profile = { display_name: string; interests: string[] };
 
 export function LiveStoreProvider({ client, children }: { client: SupabaseClient; children: ReactNode }) {
-  const { location, source, status: locationStatus, retry: retryLocation } = useUserLocation();
+  const { location, source, status: locationStatus, accuracyM: locationAccuracyM, retry: retryLocation } = useUserLocation();
   const [session, setSession] = useState<Session | null>(null);
   const [sessionChecked, setSessionChecked] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -278,6 +278,7 @@ export function LiveStoreProvider({ client, children }: { client: SupabaseClient
       location,
       locationSource: source,
       locationStatus,
+      locationAccuracyM,
       retryLocation,
       events,
       nearbyEvents,
@@ -431,7 +432,7 @@ export function LiveStoreProvider({ client, children }: { client: SupabaseClient
         );
       },
     }),
-    [client, session, sessionChecked, profile, profileLoaded, signedIn, needsProfile, userId, location, source, locationStatus, retryLocation, events, eventsById, nearbyEvents, myEvents, staffEvents, getEvent, listEvents, loadNearby, refresh, loading, distanceTo, tickets, myRatingsCount],
+    [client, session, sessionChecked, profile, profileLoaded, signedIn, needsProfile, userId, location, source, locationStatus, locationAccuracyM, retryLocation, events, eventsById, nearbyEvents, myEvents, staffEvents, getEvent, listEvents, loadNearby, refresh, loading, distanceTo, tickets, myRatingsCount],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

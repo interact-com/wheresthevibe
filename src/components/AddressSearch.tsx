@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { distanceKm, type LatLng } from '@/lib/geo';
-import { searchAddresses, type Place } from '@/lib/geocode';
+import type { LatLng } from '@/lib/geo';
+import { isConfidentMatch, searchAddresses, type Place } from '@/lib/geocode';
 import { colors, fonts, radius, space } from '@/theme';
 import { Icon } from './Icon';
 import { Txt } from './ui';
@@ -22,19 +22,6 @@ type Props = {
 };
 
 const DEBOUNCE_MS = 350;
-
-const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-
-/**
- * Only jump to a match the host didn't choose when it's clearly what they typed (every word of
- * the match is in their text, e.g. "60 Long Street" for "60 long street cape town") or it's
- * close by. Otherwise a venue name like "My place" could throw the pin across the country.
- */
-function isConfidentMatch(query: string, place: Place, near: LatLng) {
-  const typed = new Set(words(query));
-  const title = words(place.title);
-  return (title.length > 0 && title.every((w) => typed.has(w))) || distanceKm(near, place) < 30;
-}
 
 /** Venue / address field with suggestions as you type. */
 export function AddressSearch({ label, value, onChange, onPlace, near }: Props) {
