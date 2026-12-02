@@ -4,10 +4,12 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps
 import { TICKET_COMMISSION } from '@/data/sample';
 import type { Category, VibeEvent } from '@/data/types';
 import type { LatLng } from '@/lib/geo';
+import { addressAt, type Place } from '@/lib/geocode';
 import { pickCoverPhoto } from '@/lib/photo';
 import { useStore, type CoverPhoto, type NewEvent } from '@/lib/store';
 import { colors, fonts, radius, space } from '@/theme';
 import { Icon } from './Icon';
+import { AddressSearch } from './AddressSearch';
 import { PinPicker } from './PinPicker';
 import { Button, Chip, Cover, ErrorText, Row, Screen, Txt } from './ui';
 
@@ -104,6 +106,46 @@ export function EventForm({ title: heading, initial, submitLabel, busyLabel, onS
   useEffect(() => {
     if (!pinMoved.current) setPinState(location);
   }, [location]);
+
+  // The address text follows the pin while it came from search or the map. Once the host
+  // types their own (e.g. a venue name), moving the pin only offers the address instead.
+  const venueFromMap = useRef(!initial);
+  const areaFromMap = useRef(!initial?.area);
+  const [pinAddress, setPinAddress] = useState<Place | null>(null);
+  const [lookingUp, setLookingUp] = useState(false);
+  const lookup = useRef<AbortController | null>(null);
+  useEffect(() => () => lookup.current?.abort(), []);
+
+  const applyPlace = (place: Place, withText = true) => {
+    if (withText) {
+      setVenue(place.address);
+      venueFromMap.current = true;
+    }
+    if (place.area && (areaFromMap.current || !area.trim())) {
+      setArea(place.area);
+      areaFromMap.current = true;
+    }
+    setPinAddress(null);
+  };
+
+  /** The host put the pin somewhere (tap, drag or "Use my location"): find the address there. */
+  const movePin = async (next: LatLng) => {
+    setPin(next);
+    lookup.current?.abort();
+    const ctrl = new AbortController();
+    lookup.current = ctrl;
+    setLookingUp(true);
+    try {
+      const place = await addressAt(next, ctrl.signal);
+      if (ctrl.signal.aborted || !place) return;
+      if (venueFromMap.current || !venue.trim()) applyPlace(place);
+      else setPinAddress(place);
+    } catch {
+      // No address lookup: the pin still counts, the host keeps their text.
+    } finally {
+      if (!ctrl.signal.aborted) setLookingUp(false);
+    }
+  };
   const [category, setCategory] = useState<Category>(initial?.category ?? 'Party');
   const [description, setDescription] = useState(initial?.description ?? '');
   const [tiers, setTiers] = useState<TierDraft[]>(
@@ -273,20 +315,62 @@ export function EventForm({ title: heading, initial, submitLabel, busyLabel, onS
         <Field label="Ends (HH:MM)" value={end} onChangeText={setEnd} keyboardType="numbers-and-punctuation" />
       </Row>
 
-      <Field label="Venue or address" value={venue} onChangeText={setVenue} placeholder="Where is it?" maxLength={120} />
-      <Field label="Area or suburb" value={area} onChangeText={setArea} placeholder="e.g. Braamfontein" maxLength={80} />
+      <AddressSearch
+        label="Venue or address"
+        value={venue}
+        near={pin}
+        onChange={(text) => {
+          setVenue(text);
+          venueFromMap.current = false;
+          setPinAddress(null);
+        }}
+        onPlace={(place, how) => {
+          lookup.current?.abort();
+          setLookingUp(false);
+          setPin(place);
+          // A picked suggestion fills in the address; a typed address the host moved on from stays as they wrote it.
+          applyPlace(place, how === 'picked');
+        }}
+      />
+      <Field
+        label="Area or suburb"
+        value={area}
+        onChangeText={(text) => {
+          setArea(text);
+          areaFromMap.current = false;
+        }}
+        placeholder="e.g. Braamfontein"
+        maxLength={80}
+      />
       <View style={{ gap: 6 }}>
         <Row style={{ justifyContent: 'space-between' }}>
           <Txt variant="small" color={colors.muted}>
-            Map pin · tap the map or drag the pin
+            Map pin · tap the map or drag the pin to move it
           </Txt>
-          <Pressable accessibilityRole="button" onPress={() => setPin(location)} hitSlop={8}>
+          <Pressable accessibilityRole="button" onPress={() => movePin(location)} hitSlop={8}>
             <Txt variant="small" color={colors.accent}>
               Use my location
             </Txt>
           </Pressable>
         </Row>
-        <PinPicker value={pin} onChange={setPin} />
+        <PinPicker value={pin} onChange={movePin} />
+        {lookingUp ? (
+          <Txt variant="caption" color={colors.muted}>
+            Finding the address at the pin…
+          </Txt>
+        ) : pinAddress ? (
+          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <Txt variant="caption" color={colors.textSoft} style={{ flex: 1 }}>
+              At the pin: {pinAddress.address}
+              {pinAddress.area ? `, ${pinAddress.area}` : ''}
+            </Txt>
+            <Pressable accessibilityRole="button" onPress={() => applyPlace(pinAddress)} hitSlop={8}>
+              <Txt variant="caption" bold color={colors.accent}>
+                Use this address
+              </Txt>
+            </Pressable>
+          </Row>
+        ) : null}
       </View>
 
       <View style={{ gap: 6 }}>
