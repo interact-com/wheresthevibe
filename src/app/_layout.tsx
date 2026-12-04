@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { UpdateBanner } from '@/components/UpdateBanner';
 import { StoreProvider, useAuth } from '@/lib/store';
 import { colors } from '@/theme';
 
@@ -51,6 +52,7 @@ export default function RootLayout() {
         <StoreProvider>
           <StatusBar style="light" />
           <RootStack />
+          <UpdateBanner />
         </StoreProvider>
       </ThemeProvider>
     </SafeAreaProvider>

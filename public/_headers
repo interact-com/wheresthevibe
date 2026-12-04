@@ -1,0 +1,8 @@
+# The app shell and its version file must never be cached, so a phone always finds out
+# about a new deploy. The JavaScript files have unique names per build, so they can be cached.
+/index.html
+  Cache-Control: no-cache
+/version.json
+  Cache-Control: no-cache
+/
+  Cache-Control: no-cache

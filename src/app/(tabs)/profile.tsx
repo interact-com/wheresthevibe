@@ -2,9 +2,10 @@ import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Avatar, Row, Screen, Txt } from '@/components/ui';
-import { initials } from '@/lib/format';
+import { initials, when } from '@/lib/format';
 import { useAuth, useLocationInfo, useTickets } from '@/lib/store';
 import { colors, radius, space } from '@/theme';
+import { BUILD_ID, BUILT_AT } from '@/lib/appUpdate';
 
 function Stat({ value, label }: { value: number; label: string }) {
   return (
@@ -76,6 +77,12 @@ export default function Profile() {
       {mode === 'demo' ? (
         <Txt variant="caption" color={colors.muted}>
           Demo mode: sample data on this device only. Nothing is saved.
+        </Txt>
+      ) : null}
+      {BUILD_ID ? (
+        <Txt variant="caption" color={colors.muted}>
+          Version {BUILD_ID.slice(0, 7)}
+          {BUILT_AT ? ` · ${when(BUILT_AT)}` : ''}
         </Txt>
       ) : null}
     </Screen>

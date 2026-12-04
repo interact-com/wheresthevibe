@@ -1,6 +1,7 @@
 # Netlify builds the web version of the app from this repo.
 [build]
-  command = "npx expo export --platform web"
+  # Builds into dist/ and writes dist/version.json (see scripts/build-web.mjs).
+  command = "node scripts/build-web.mjs"
   publish = "dist"
 
 [build.environment]

@@ -187,7 +187,7 @@ Screens never import Supabase or an implementation.
 
 ### 3.6 Hosting (Netlify)
 
-Netlify builds the site from GitHub (`netlify.toml`: `npx expo export --platform web` → `dist`) and serves it. `public/_redirects` makes every address load the app, so links like `/event/<id>` work when opened directly. `public/index.html` adds the Home Screen icon, theme colour and map styling.
+Netlify builds the site from GitHub (`netlify.toml` runs `scripts/build-web.mjs`: `expo export --platform web` → `dist`, plus `dist/version.json` stamped with the commit) and serves it. `public/_headers` stops the app shell and `version.json` being cached. `public/_redirects` makes every address load the app, so links like `/event/<id>` work when opened directly. `public/index.html` adds the Home Screen icon, theme colour and map styling.
 
 ---
 
@@ -351,6 +351,12 @@ Run each new migration on `wtv-test` first, check the app, then on the live proj
 These two values are public by design (every visitor's browser needs them). `netlify.toml` tells Netlify's secret scanner so it doesn't stop the build. Don't mark them secret in Netlify, and don't commit them to git (`.env` files are ignored).
 
 To deploy by hand: `npm run build:web`, then drag the `dist` folder onto the site's **Deploys** page.
+
+### Using it as an app, and getting updates
+
+On a phone, open the site and add it to the home screen (iPhone: **Share → Add to Home Screen**; Android: **⋮ → Add to Home screen / Install app**). It then opens full screen from its own icon, like an app.
+
+Every push to GitHub redeploys the site in a few minutes. The installed app notices by itself (when you open it, when you come back to it, and every 5 minutes) and shows **New version ready · Tap to update** at the top; one tap loads the new version. The Profile tab shows which version you're on, e.g. `Version 76c4940 · Tonight · 21:14`, so you can check an update arrived. This is done by `src/lib/appUpdate.ts` and `src/components/UpdateBanner.tsx`, comparing the build id baked into the app with `/version.json`.
 
 ---
 
