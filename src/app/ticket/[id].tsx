@@ -4,12 +4,14 @@ import QRCode from 'react-native-qrcode-svg';
 
 import { Banner, Button, CenterMessage, Header, Row, Screen, Txt } from '@/components/ui';
 import { when } from '@/lib/format';
-import { useStore } from '@/lib/store';
+import { hasEnded, isCancelled } from '@/lib/domain';
+import { useEvents, useTickets } from '@/lib/store';
 import { colors, fonts, radius, space } from '@/theme';
 
 export default function TicketScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { tickets, getEvent, loading } = useStore();
+  const { tickets } = useTickets();
+  const { getEvent, loading } = useEvents();
   const ticket = tickets.find((t) => t.id === id);
   const event = ticket && getEvent(ticket.eventId);
   if (!ticket || !event) {
@@ -19,8 +21,8 @@ export default function TicketScreen() {
   const tier = event.tiers.find((t) => t.id === ticket.tierId);
   const group = tickets.filter((t) => t.eventId === ticket.eventId && t.purchasedAt === ticket.purchasedAt);
   const position = group.findIndex((t) => t.id === ticket.id) + 1;
-  const ended = new Date(event.endsAt).getTime() < Date.now();
-  const cancelled = event.status === 'cancelled';
+  const ended = hasEnded(event);
+  const cancelled = isCancelled(event);
 
   const directions = () => {
     const { latitude: lat, longitude: lng } = event;

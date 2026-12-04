@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { LatLng } from '@/lib/geo';
-import { isConfidentMatch, searchAddresses, type Place } from '@/lib/geocode';
-import { colors, fonts, radius, space } from '@/theme';
+import { geocoder, isConfidentMatch, type Place } from '@/lib/geocode';
+import { colors, radius, space } from '@/theme';
 import { Icon } from './Icon';
-import { Txt } from './ui';
+import { SearchBox, Txt } from './ui';
 
 type Props = {
   label: string;
@@ -27,7 +27,6 @@ const DEBOUNCE_MS = 350;
 export function AddressSearch({ label, value, onChange, onPlace, near }: Props) {
   const [results, setResults] = useState<Place[]>([]);
   const [open, setOpen] = useState(false);
-  const [focused, setFocused] = useState(false);
   const [state, setState] = useState<'idle' | 'searching' | 'none' | 'error'>('idle');
   // True while the text came from typing and hasn't been matched to a place yet.
   const unresolved = useRef(false);
@@ -50,7 +49,7 @@ export function AddressSearch({ label, value, onChange, onPlace, near }: Props) 
     request.current = ctrl;
     setState('searching');
     try {
-      const found = await searchAddresses(query, latest.current.near, ctrl.signal);
+      const found = await geocoder.search(query, latest.current.near, ctrl.signal);
       if (ctrl.signal.aborted) return [];
       setResults(found);
       setState(found.length ? 'idle' : 'none');
@@ -111,27 +110,16 @@ export function AddressSearch({ label, value, onChange, onPlace, near }: Props) 
       <Txt variant="small" color={colors.muted}>
         {label}
       </Txt>
-      <View style={[styles.inputRow, focused && { borderColor: colors.accent }]}>
-        <Icon name="search" size={18} color={colors.muted} />
-        <TextInput
-          value={value}
-          onChangeText={type}
-          onFocus={() => setFocused(true)}
-          onBlur={() => {
-            setFocused(false);
-            settle();
-          }}
-          onSubmitEditing={settle}
-          returnKeyType="search"
-          placeholder="Search a venue or street address"
-          placeholderTextColor={colors.muted}
-          accessibilityLabel={label}
-          autoComplete="off"
-          autoCorrect={false}
-          maxLength={120}
-          style={styles.input}
-        />
-      </View>
+      <SearchBox
+        value={value}
+        onChangeText={type}
+        onBlur={settle}
+        onSubmitEditing={settle}
+        placeholder="Search a venue or street address"
+        accessibilityLabel={label}
+        autoComplete="off"
+        maxLength={120}
+      />
       {showList ? (
         <View style={styles.list} accessibilityLabel="Address suggestions">
           {results.map((p, i) => (
@@ -173,19 +161,6 @@ function Note({ text }: { text: string }) {
 }
 
 const styles = StyleSheet.create({
-  inputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    minHeight: 48,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    paddingHorizontal: 14,
-  },
-  // The row shows focus, so no second outline around the text box on the web.
-  input: { flex: 1, minHeight: 46, color: colors.text, fontFamily: fonts.body, fontSize: 15, outlineStyle: 'none' } as object,
   list: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, overflow: 'hidden' },
   option: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: space.md, paddingVertical: 10, minHeight: 52 },
   optionBorder: { borderTopWidth: 1, borderTopColor: colors.divider },

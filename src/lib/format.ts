@@ -1,7 +1,22 @@
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-const pad = (n: number) => String(n).padStart(2, '0');
+export const pad = (n: number) => String(n).padStart(2, '0');
+
+/** "2026-12-05" in local time, for comparing days. */
+export const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+/** "Sat 5 Dec". */
+export const shortDate = (d: Date) => `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+
+/** "18:00" or "1800" → hours and minutes; null if it isn't a time. */
+export function parseTime(value: string) {
+  const m = /^(\d{1,2}):?(\d{2})$/.exec(value.trim());
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  return h < 24 && min < 60 ? { h, min } : null;
+}
 
 export function time(iso: string) {
   const d = new Date(iso);
@@ -19,7 +34,7 @@ export function dayLabel(iso: string, now = new Date()) {
   const tomorrow = new Date(now);
   tomorrow.setDate(now.getDate() + 1);
   if (sameDay(d, tomorrow)) return 'Tomorrow';
-  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  return shortDate(d);
 }
 
 export function when(iso: string) {
@@ -30,10 +45,14 @@ export function timeRange(startIso: string, endIso: string) {
   return `${dayLabel(startIso)} · ${time(startIso)} – ${time(endIso)}`;
 }
 
-/** R80, R1 250, or Free. */
-export function rand(amount: number) {
-  if (amount === 0) return 'Free';
+/** R80, R1 250 or R0 (for amounts of money, e.g. sales). */
+export function money(amount: number) {
   return 'R' + Math.round(amount).toLocaleString('en-ZA').replace(/,/g, ' ');
+}
+
+/** R80, R1 250, or Free (for prices). */
+export function rand(amount: number) {
+  return amount === 0 ? 'Free' : money(amount);
 }
 
 export function km(distanceKm: number) {

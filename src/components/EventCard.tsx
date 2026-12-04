@@ -2,18 +2,14 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { VibeEvent } from '@/data/types';
-import { km, rand, when } from '@/lib/format';
-import { useStore } from '@/lib/store';
+import { fromPrice, isBoosted } from '@/lib/domain';
+import { km, when } from '@/lib/format';
+import { useLocationInfo } from '@/lib/store';
 import { colors, radius, space } from '@/theme';
 import { Badge, Cover, Row, Txt } from './ui';
 
-export function fromPrice(e: VibeEvent) {
-  const min = Math.min(...e.tiers.map((t) => t.price));
-  return min === 0 ? 'Free' : `from ${rand(min)}`;
-}
-
 export function EventCard({ event }: { event: VibeEvent }) {
-  const { distanceTo, isBoosted } = useStore();
+  const { distanceTo } = useLocationInfo();
   const boosted = isBoosted(event);
   return (
     <Pressable

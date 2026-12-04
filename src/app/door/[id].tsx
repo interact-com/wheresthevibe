@@ -3,12 +3,14 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Button, CenterMessage } from '@/components/ui';
 import { setPendingRedirect } from '@/lib/pendingRedirect';
-import { useStore } from '@/lib/store';
+import { useAuth, useDoor } from '@/lib/store';
+import { errorMessage } from '@/lib/errors';
 
 // Opened from the host's door-team link: /door/<event id>?code=<door code>.
 export default function JoinDoorTeam() {
   const { id, code } = useLocalSearchParams<{ id: string; code?: string }>();
-  const { signedIn, joinDoorTeam } = useStore();
+  const { signedIn } = useAuth();
+  const { joinDoorTeam } = useDoor();
   const [error, setError] = useState<string | null>(null);
   const tried = useRef(false);
 
@@ -17,7 +19,7 @@ export default function JoinDoorTeam() {
     tried.current = true;
     joinDoorTeam(id, code ?? '')
       .then(() => router.replace({ pathname: '/host/[id]/scanner', params: { id } }))
-      .catch((e) => setError(e instanceof Error ? e.message : 'Could not join the door team'));
+      .catch((e) => setError(errorMessage(e, 'Could not join the door team')));
   }, [signedIn, id, code, joinDoorTeam]);
 
   if (!signedIn) {

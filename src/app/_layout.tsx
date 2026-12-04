@@ -6,7 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { StoreProvider, useStore } from '@/lib/store';
+import { StoreProvider, useAuth } from '@/lib/store';
 import { colors } from '@/theme';
 
 const theme = {
@@ -15,7 +15,7 @@ const theme = {
 };
 
 function RootStack() {
-  const { signedIn, ready } = useStore();
+  const { signedIn, ready } = useAuth();
 
   // Wait until we know whether someone is signed in, so returning users don't see sign-up flash by.
   if (!ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;

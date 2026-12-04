@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { BRAAMFONTEIN } from '@/data/sample';
+import { BRAAMFONTEIN } from '@/config';
 import { distanceKm, type LatLng } from './geo';
 
 export type LocationStatus = 'locating' | 'granted' | 'denied' | 'unavailable';

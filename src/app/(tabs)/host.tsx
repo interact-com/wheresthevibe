@@ -1,39 +1,19 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
-import { EventForm } from '@/components/EventForm';
-import { Button, Cover, Screen, Txt } from '@/components/ui';
-import type { VibeEvent } from '@/data/types';
-import { when } from '@/lib/format';
-import { useStore } from '@/lib/store';
-import { colors, radius, space } from '@/theme';
-
-function EventRow({ event, action, onPress }: { event: VibeEvent; action: string; onPress: () => void }) {
-  const cancelled = event.status === 'cancelled';
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, pressed && { opacity: 0.85 }]}>
-      <Cover event={event} style={[styles.thumb, cancelled && { opacity: 0.5 }]} />
-      <View style={{ flex: 1, gap: 3 }}>
-        <Txt variant="label" style={{ fontSize: 15 }} numberOfLines={1}>
-          {event.title}
-        </Txt>
-        <Txt variant="small" color={cancelled ? colors.warn : colors.muted}>
-          {when(event.startsAt)} · {cancelled ? 'Cancelled' : event.category}
-        </Txt>
-      </View>
-      <Txt variant="small" bold color={colors.accent}>
-        {action}
-      </Txt>
-    </Pressable>
-  );
-}
+import { EventForm } from '@/components/event-form/EventForm';
+import { EventRow } from '@/components/EventRow';
+import { Button, Screen, Txt } from '@/components/ui';
+import { isUpcoming } from '@/lib/domain';
+import { useDoor, useHosting } from '@/lib/store';
+import { colors, space } from '@/theme';
 
 export default function Host() {
-  const { myEvents: mine, staffEvents, createEvent } = useStore();
+  const { myEvents: mine, createEvent } = useHosting();
+  const { staffEvents } = useDoor();
   const [creating, setCreating] = useState(false);
-  const now = Date.now();
-  const doorWork = staffEvents.filter((e) => new Date(e.endsAt).getTime() > now && e.status !== 'cancelled');
+  const doorWork = staffEvents.filter((e) => isUpcoming(e));
 
   if (creating) {
     return (
@@ -72,17 +52,3 @@ export default function Host() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    gap: space.md,
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    padding: space.md,
-  },
-  thumb: { width: 56, height: 56, borderRadius: radius.sm },
-});

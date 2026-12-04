@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 
-import { useStore } from './store';
+import { useEvents } from './store';
 
 /** The event with this id, fetching it if it isn't loaded yet (e.g. opened from a shared link). */
 export function useEvent(id: string | undefined) {
-  const { getEvent, loadEvents } = useStore();
+  const { getEvent, loadEvents } = useEvents();
   const event = id ? getEvent(id) : undefined;
   const [tried, setTried] = useState(false);
 

@@ -5,9 +5,9 @@ import { useEffect, useMemo } from 'react';
 import { MapContainer, Marker, useMap } from 'react-leaflet';
 import { StyleSheet, View } from 'react-native';
 
+import { isBoosted, mapPinLabel } from '@/lib/domain';
 import { colors, fonts, radius } from '@/theme';
 import type { EventMapProps } from './EventMap';
-import { fromPrice } from './EventCard';
 import { MapTiles } from './MapTiles.web';
 
 // Browser map: Leaflet (react-native-maps, used on phones, has no web version).
@@ -50,15 +50,15 @@ function FollowCenter({ center }: { center: EventMapProps['center'] }) {
   return null;
 }
 
-export function EventMap({ events, center, isBoosted, onPressEvent }: EventMapProps) {
+export function EventMap({ events, center, onPressEvent }: EventMapProps) {
   const boostedIcons = useMemo(
     () =>
       new Map(
         events
-          .filter((e) => isBoosted(e.id))
-          .map((e) => [e.id, boostedIcon(`${e.title.split(' ').slice(0, 2).join(' ')} · ${fromPrice(e).replace('from ', '')}`)]),
+          .filter((e) => isBoosted(e))
+          .map((e) => [e.id, boostedIcon(mapPinLabel(e))]),
       ),
-    [events, isBoosted],
+    [events],
   );
 
   return (

@@ -5,18 +5,17 @@ import MapView, { Marker, type MapStyleElement } from 'react-native-maps';
 import type { VibeEvent } from '@/data/types';
 import type { LatLng } from '@/lib/geo';
 import { colors, radius } from '@/theme';
-import { fromPrice } from './EventCard';
+import { isBoosted, mapPinLabel } from '@/lib/domain';
 import { Txt } from './ui';
 
 // Native map (iOS: Apple Maps, Android: Google Maps). The browser uses EventMap.web.tsx.
 export type EventMapProps = {
   events: VibeEvent[];
   center: LatLng;
-  isBoosted: (eventId: string) => boolean;
   onPressEvent: (eventId: string) => void;
 };
 
-export function EventMap({ events, center, isBoosted, onPressEvent }: EventMapProps) {
+export function EventMap({ events, center, onPressEvent }: EventMapProps) {
   const mapRef = useRef<MapView>(null);
   // Follow your location when it arrives or changes (initialRegion is only used once).
   useEffect(() => {
@@ -33,7 +32,7 @@ export function EventMap({ events, center, isBoosted, onPressEvent }: EventMapPr
         customMapStyle={Platform.OS === 'android' ? DARK_MAP : undefined}
       >
         {events.map((e) => {
-          const boosted = isBoosted(e.id);
+          const boosted = isBoosted(e);
           return (
             <Marker
               key={e.id}
@@ -46,7 +45,7 @@ export function EventMap({ events, center, isBoosted, onPressEvent }: EventMapPr
                 <View style={{ alignItems: 'center', gap: 4 }}>
                   <View style={styles.boostLabel}>
                     <Txt variant="caption" bold color={colors.accentInk} numberOfLines={1}>
-                      {e.title.split(' ').slice(0, 2).join(' ')} · {fromPrice(e).replace('from ', '')}
+                      {mapPinLabel(e)}
                     </Txt>
                   </View>
                   <View style={[styles.dot, { width: 16, height: 16 }]} />

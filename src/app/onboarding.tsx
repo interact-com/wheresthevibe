@@ -1,39 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Button, Chip, ErrorText, LogoMark, Row, Screen, Txt } from '@/components/ui';
-import { useStore } from '@/lib/store';
-import { colors, fonts, radius, space } from '@/theme';
+import { Button, Chip, ErrorText, Field, LogoMark, Row, Screen, TextBox, Txt } from '@/components/ui';
+import { canReadClipboard, CODE_LENGTH, codeFromClipboard, useCodeFromClipboardOnReturn } from '@/lib/otp';
+import { useAuth } from '@/lib/store';
+import { useAsyncAction } from '@/lib/useAsyncAction';
+import { colors, space } from '@/theme';
 
 const INTERESTS = ['Amapiano', 'Hip hop', 'Gaming', 'Home cell', 'Food & markets', 'House parties', 'Comedy', 'Sport'];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-/** Must match Supabase → Authentication → Providers → Email → "Email OTP Length". */
-const CODE_LENGTH = 8;
-const CODE_IN_TEXT = new RegExp(`(?:^|\\D)(\\d{${CODE_LENGTH}})(?:\\D|$)`);
-
-/** The browser can read the clipboard (Chrome and others; Safari asks with a Paste bubble). */
-const canReadClipboard = () => Platform.OS === 'web' && typeof navigator !== 'undefined' && !!navigator.clipboard?.readText;
-
-async function codeFromClipboard() {
-  try {
-    const text = await navigator.clipboard.readText();
-    return CODE_IN_TEXT.exec(text.trim())?.[1] ?? null;
-  } catch {
-    return null; // refused or nothing there
-  }
-}
-
 type Step = 'email' | 'code' | 'profile';
 
 export default function Onboarding() {
-  const store = useStore();
+  const store = useAuth();
   const [step, setStep] = useState<Step>(store.needsProfile ? 'profile' : 'email');
   const [email, setEmail] = useState(store.email ?? '');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<string[]>(store.interests);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { run, busy, error, setError } = useAsyncAction();
 
   // Signed in (code or magic link) but no profile yet → go to the profile step.
   useEffect(() => {
@@ -42,18 +27,6 @@ export default function Onboarding() {
       setName((n) => n || store.userName);
     }
   }, [store.needsProfile, store.userName]);
-
-  const run = async (action: () => Promise<void>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await action();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong');
-    } finally {
-      setBusy(false);
-    }
-  };
 
   // ---- Code: fill in and check it without the person pressing anything ----
   const tried = useRef<string | null>(null);
@@ -79,29 +52,7 @@ export default function Onboarding() {
     else setError(`Copy the ${CODE_LENGTH}-digit code from the email first, then tap Paste code.`);
   };
 
-  // Coming back from the email app with the code copied: fill it in, where the browser allows
-  // reading the clipboard without asking (otherwise the Paste code button does it).
-  useEffect(() => {
-    if (step !== 'code' || !canReadClipboard() || typeof document === 'undefined') return;
-    const check = async () => {
-      if (document.visibilityState !== 'visible') return;
-      try {
-        const perm = await navigator.permissions?.query({ name: 'clipboard-read' as PermissionName });
-        if (perm?.state !== 'granted') return;
-      } catch {
-        return;
-      }
-      const found = await codeFromClipboard();
-      if (found) enterCode(found);
-    };
-    document.addEventListener('visibilitychange', check);
-    window.addEventListener('focus', check);
-    return () => {
-      document.removeEventListener('visibilitychange', check);
-      window.removeEventListener('focus', check);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, verify]);
+  useCodeFromClipboardOnReturn(step === 'code', enterCode);
 
   const toggle = (i: string) => setPicked((cur) => (cur.includes(i) ? cur.filter((x) => x !== i) : [...cur, i]));
 
@@ -159,21 +110,15 @@ export default function Onboarding() {
             <Txt variant="display">Nearly there</Txt>
             <Txt color={colors.muted}>Hosts see this name on their guest list.</Txt>
           </View>
-          <View style={{ gap: 6 }}>
-            <Txt variant="small" color={colors.muted}>
-              Your name
-            </Txt>
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              autoComplete="name"
-              maxLength={60}
-              placeholder="First name and surname"
-              placeholderTextColor={colors.muted}
-              accessibilityLabel="Your name"
-              style={styles.input}
-            />
-          </View>
+          <Field
+            label="Your name"
+            value={name}
+            onChangeText={setName}
+            autoComplete="name"
+            maxLength={60}
+            placeholder="First name and surname"
+            containerStyle={{ flex: 0 }}
+          />
           <View style={{ gap: 10 }}>
             <Txt variant="label">
               What’s your vibe?{' '}
@@ -194,29 +139,23 @@ export default function Onboarding() {
             <Txt variant="display">Find the vibe near you</Txt>
             <Txt color={colors.muted}>Sign in with your email. Hosts never see your email address.</Txt>
           </View>
-          <View style={{ gap: 6 }}>
-            <Txt variant="small" color={colors.muted}>
-              Email
-            </Txt>
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              editable={step === 'email'}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-              placeholder="you@example.com"
-              placeholderTextColor={colors.muted}
-              accessibilityLabel="Email"
-              style={[styles.input, step !== 'email' && { opacity: 0.6 }]}
-            />
-          </View>
+          <Field
+            label="Email"
+            value={email}
+            onChangeText={setEmail}
+            editable={step === 'email'}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            placeholder="you@example.com"
+            containerStyle={{ flex: 0 }}
+          />
           {step === 'code' ? (
             <View style={{ gap: 6 }}>
               <Txt variant="small" color={colors.muted}>
                 {store.mode === 'demo' ? `Code from the email (demo: any ${CODE_LENGTH} digits)` : `Code we emailed to ${email.trim()}`}
               </Txt>
-              <TextInput
+              <TextBox
                 value={code}
                 onChangeText={enterCode}
                 keyboardType="number-pad"
@@ -227,7 +166,7 @@ export default function Onboarding() {
                 autoFocus
                 editable={!busy}
                 accessibilityLabel="Verification code"
-                style={[styles.input, { borderWidth: 2, borderColor: colors.accent, fontSize: 20, letterSpacing: 6 }]}
+                style={styles.codeBox}
               />
               {canReadClipboard() ? (
                 <Button title="Paste code" kind="secondary" icon="check" style={{ minHeight: 44 }} disabled={busy} onPress={pasteCode} />
@@ -267,15 +206,5 @@ export default function Onboarding() {
 }
 
 const styles = StyleSheet.create({
-  input: {
-    minHeight: 48,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    paddingHorizontal: 14,
-    color: colors.text,
-    fontFamily: fonts.body,
-    fontSize: 16,
-  },
+  codeBox: { borderWidth: 2, borderColor: colors.accent, fontSize: 20, letterSpacing: 6 },
 });

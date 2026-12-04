@@ -3,15 +3,16 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, CenterMessage, Header, Row, Screen, Txt } from '@/components/ui';
-import { RATING_TAGS } from '@/data/sample';
+import { RATING_TAGS } from '@/config';
 import type { Rating } from '@/data/types';
-import { useStore } from '@/lib/store';
+import { useHosting } from '@/lib/store';
 import { useEvent } from '@/lib/useEvent';
 import { colors, radius, space } from '@/theme';
+import { errorMessage } from '@/lib/errors';
 
 export default function VibeReport() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { ratingsFor } = useStore();
+  const { ratingsFor } = useHosting();
   const { event, loading } = useEvent(id);
   const [mine, setMine] = useState<Rating[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +21,7 @@ export default function VibeReport() {
     if (!id) return;
     ratingsFor(id)
       .then(setMine)
-      .catch((e) => setError(e instanceof Error ? e.message : 'Could not load ratings'));
+      .catch((e) => setError(errorMessage(e, 'Could not load ratings')));
   }, [id, ratingsFor]);
 
   if (loading || (!mine && !error)) return <CenterMessage title="Loading…" />;

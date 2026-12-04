@@ -58,9 +58,9 @@ flowchart TB
   subgraph Phone["Phone or laptop browser"]
     UI["Screens<br/>src/app"]
     C["Shared components<br/>src/components"]
-    S["Store interface<br/>src/lib/store.tsx"]
-    L["store.live.tsx<br/>(Supabase)"]
-    D["store.demo.tsx<br/>(sample data)"]
+    S["Store hooks<br/>src/lib/store"]
+    L["store/live<br/>(Supabase APIs)"]
+    D["store/demo<br/>(sample data)"]
     UI --> C
     UI --> S
     S -->|keys set| L
@@ -117,41 +117,61 @@ Expo Router turns every file in `src/app` into a page with its own web address.
 
 | File | Purpose |
 | --- | --- |
-| `ui.tsx` | Building blocks: text, screen, header, card, buttons, chips, badges, cover photo, banner, messages |
+| `ui.tsx` | Building blocks: text, screen, header, card, buttons, chips, badges, cover photo, banner, messages, text box, labelled field, search box, list row |
+| `ConfirmBox.tsx` | "Are you sure?" inside the page (cancel an event, confirm a boost) |
 | `Icon.tsx` | The app's line icons (drawn in code, no icon font) |
-| `EventCard.tsx` | Event row in lists (photo, distance, time, price, rating) |
+| `EventCard.tsx` | Event card on Discover (photo, distance, time, price, rating) |
+| `EventRow.tsx` | Event row in the Host and Tickets lists |
 | `EventMap.tsx` / `EventMap.web.tsx` | Discover map. Phones use Apple/Google Maps; the browser uses Leaflet |
 | `MapTiles.web.tsx` | The map pictures for the browser (OpenStreetMap, darkened) |
 | `PinPicker.tsx` / `PinPicker.web.tsx` | Map for placing the event pin (tap or drag) |
 | `AddressSearch.tsx` | Venue/address field with suggestions as you type |
-| `EventForm.tsx` | Create/edit form: photo, name, date, times, address, pin, type, ticket types, description, and the pin-vs-address check |
+| `event-form/` | Create/edit form, one file per part: `EventForm` (puts it together and saves), `PhotoField`, `ScheduleFields`, `LocationFields` (+ the pin warning), `TierEditor`, and `useEventLocation` (keeps address, area and pin in step; checks the pin before saving) |
+| `host/` | The host dashboard's cards: `SalesStats`, `BoostCard`, `DoorTeamCard`, `GuestList` |
 
 Files ending in `.web.tsx` are used in the browser; the plain `.tsx` file is used in native phone apps.
 
-### 3.3 The store (`src/lib/store*.tsx`)
+### 3.3 The store (`src/lib/store/`)
 
-`store.tsx` defines **one interface** that every screen uses: sign in, list events, buy tickets, boost, rate, create/edit/cancel events, upload a photo, scan, door team, and so on. There are two implementations:
+`types.ts` defines what the app can do, split by job so each screen sees only what it needs:
 
-- `store.live.tsx` calls Supabase. It doesn't decide any rules itself; it calls the database and shows the database's answer (including its error messages).
-- `store.demo.tsx` does the same things in memory with sample data, copying the important rules (capacity, locked prices, cancelled events) so the demo behaves like the real thing.
+| Hook | Slice | Used for |
+| --- | --- | --- |
+| `useAuth()` | `AuthSlice` | Sign-in, profile, demo/live mode |
+| `useLocationInfo()` | `LocationSlice` | Where you are, how precise, distance to an event |
+| `useEvents()` | `EventsSlice` | Discover, loading events by id |
+| `useTickets()` | `TicketsSlice` | Your tickets, buying, rating |
+| `useHosting()` | `HostingSlice` | Your events: create, edit, cancel, photo, Vibe Boost, ratings |
+| `useDoor()` | `DoorSlice` | Scanning, guest lists, door teams |
 
-Screens never talk to Supabase directly, which keeps them simple and lets the demo work without a backend.
+Two implementations provide all of it, chosen once at start-up in `index.tsx`:
+
+- `live/` talks to Supabase. `LiveStoreProvider.tsx` holds what the screens show; the calls live in one small API per job (`authApi`, `eventsApi`, `ticketsApi`, `hostingApi`, `doorApi`, `mediaApi`), `mappers.ts` turns database rows into app types, and `result.ts` turns errors into readable messages. It decides no rules itself; the database does.
+- `demo/` does the same things in memory with sample data, using the same rules (`lib/domain.ts`), so it can stand in for live mode anywhere.
+
+Screens never import Supabase or an implementation.
 
 ### 3.4 Helpers (`src/lib`)
 
 | File | Purpose |
 | --- | --- |
+| `domain.ts` | The app's rules as plain functions: boosted, cancelled, ended, tickets left, sold out, ticket-type rules, purchase limits, sales and payout, Discover order |
+| `eventDraft.ts` | The event form's data: day choices, start and end from the chosen times, ticket types as typed |
+| `geocode/` | Address search behind a `Geocoder` interface; `photon.ts` is today's provider |
 | `supabase.ts` | Creates the Supabase connection from the two keys; turns technical errors into plain messages |
 | `useLocation.ts` | Asks for your location, keeps it up to date, reports how precise it is |
+| `useAsyncAction.ts` | Busy flag + error message for any button that calls the server |
+| `otp.ts` | The sign-in code: length, finding it in copied text, reading the clipboard |
+| `codes.ts` | Random ticket and door codes (demo mode) |
 | `geo.ts` | Distance between two points |
-| `geocode.ts` | Address search and "address at this pin" (Photon) |
 | `photo.ts` | Pick, crop and shrink a cover photo |
 | `share.ts` | Share sheet, or copy the link where there isn't one |
 | `format.ts` | Dates, times, rand amounts, distances |
+| `errors.ts` | The message to show for an error |
 | `useEvent.ts` | Loads an event that isn't in memory yet (e.g. opened from a link) |
 | `pendingRedirect.ts` | Remembers a link to finish after sign-in |
 
-`src/data/types.ts` holds the shapes of events, tickets, ratings, etc. `src/data/sample.ts` holds prices, the 7% commission, the 100 km radius, Braamfontein's position and the demo data. `src/theme.ts` holds colours, fonts and spacing.
+`src/config.ts` holds the settings: default boost prices, the 7% commission, the 100 km radius, Braamfontein's position, rating tags and event types. `src/data/types.ts` holds the shapes of events, tickets, ratings, etc.; `src/data/sample.ts` holds the demo data. `src/theme.ts` holds colours, fonts and spacing.
 
 ### 3.5 Backend (`supabase/`)
 
@@ -163,7 +183,7 @@ Screens never talk to Supabase directly, which keeps them simple and lets the de
 | **Functions** | Anything that must be checked or done in one safe step (buying, scanning, boosting, rating, door team) is a database function the app calls. |
 | **Storage** | `event-photos` bucket for cover photos. |
 
-`migrations/0001_init.sql` creates the base; `migrations/0002_phase1_finish.sql` adds photos, editing rules and door teams. `seed.sql` adds sample events. `tests/` checks the rules.
+`migrations/0001_init.sql` creates the base; `0002_phase1_finish.sql` adds photos, editing rules and door teams; `0003_boost_options.sql` keeps Vibe Boost prices in a table that the app and the database both read. `seed.sql` adds sample events. `tests/` checks the rules.
 
 ### 3.6 Hosting (Netlify)
 
@@ -183,7 +203,7 @@ Netlify builds the site from GitHub (`netlify.toml`: `npx expo export --platform
    - **Tap the link in the email** on the same phone and browser: the sign-in page that's waiting signs in by itself.
 
    Browsers can't read your inbox, so a fully hands-free fill isn't possible on the web; the native apps can do more later.
-   The code length in the app (`CODE_LENGTH` in `src/app/onboarding.tsx`) must match Supabase's **Authentication → Providers → Email → Email OTP Length** (8).
+   The code length in the app (`CODE_LENGTH` in `src/lib/otp.ts`) must match Supabase's **Authentication → Providers → Email → Email OTP Length** (8).
 3. Supabase signs you in and the session is kept in the browser.
 3. First time only: you pick a display name and interests. Hosts see your display name on guest lists, never your email.
 
@@ -289,7 +309,8 @@ Do this once per Supabase project. Until it's done the site stays in demo mode.
 2. **Create the database.** In **SQL Editor → New query**, paste and **Run** each file once, in this order:
    1. `supabase/migrations/0001_init.sql`
    2. `supabase/migrations/0002_phase1_finish.sql`
-   3. `supabase/seed.sql` (optional sample events around Braamfontein; dates are relative to the day you run it, so run it again whenever you want fresh ones)
+   3. `supabase/migrations/0003_boost_options.sql`
+   4. `supabase/seed.sql` (optional sample events around Braamfontein; dates are relative to the day you run it, so run it again whenever you want fresh ones)
 
    Migrations run **once each, in number order**. When a new migration file appears, run just that one.
 3. **Show a code in sign-in emails.** **Authentication → Emails → Templates → Magic Link**:
@@ -352,18 +373,21 @@ Use the browser's phone view (DevTools → device toolbar) to see it at phone si
 | `npm run typecheck` | Checks types |
 | `npx expo install <package>` | Adds a package at a version that fits this Expo SDK (use this instead of `npm install <package>`) |
 
-House rules:
+House rules (the code follows SOLID and DRY):
 
-- **New database changes go in a new numbered migration** (`0003_….sql`), never by editing one that has already been run. Add tests for new rules in `supabase/tests/rules.test.sql`.
-- **Add features to both stores** (`store.live.tsx` and `store.demo.tsx`) so demo mode keeps working.
-- **Rules belong in the database**, not only in the app.
+- **One job per file.** Screens show things; `lib/store` fetches and saves; `lib/domain.ts` holds the rules; components draw one part of a screen. When a file starts doing two jobs, split it.
+- **Screens use the narrow hooks** (`useAuth`, `useEvents`, `useTickets`, `useHosting`, `useDoor`, `useLocationInfo`), never Supabase or a store implementation.
+- **Outside services go behind an interface** (the store, `Geocoder`), so a provider can change without touching screens. Payments will get a `PaymentProvider` the same way.
+- **Say it once.** A rule goes in `lib/domain.ts`, a setting in `src/config.ts`, a repeated piece of screen in `src/components`, a repeated bit of logic in a helper or hook. Before copying code, move it somewhere shared.
+- **Add features to both stores** (`store/live` and `store/demo`) so demo mode keeps working.
+- **Rules belong in the database**, not only in the app. New database changes go in a new numbered migration (`0004_….sql`), never by editing one that has already been run. Add tests for new rules in `supabase/tests/rules.test.sql`.
 - **Expo changes often.** Check the docs for the SDK version in `package.json` (see `AGENTS.md`).
 
 ---
 
 ## 10. Testing
 
-**Database rules.** `supabase/tests/rules.test.sql` checks every rule above (15 groups: sign-up, discovery, creating events, purchases and capacity, who sees tickets, scanning, ratings, boosts, cancelling, private profiles, photos, locked ticket types, door teams). You need PostgreSQL 16 with PostGIS and pgcrypto. Create a database called `wtv`, then run in order: `supabase/tests/supabase_stub.sql` (stands in for Supabase's auth and storage), `0001_init.sql`, `seed.sql`, `0002_phase1_finish.sql`, `rules.test.sql`. It ends with `ALL TESTS PASSED`.
+**Database rules.** `supabase/tests/rules.test.sql` checks every rule above (16 groups: sign-up, discovery, creating events, purchases and capacity, who sees tickets, scanning, ratings, boosts, cancelling, private profiles, photos, locked ticket types, door teams, boost prices). You need PostgreSQL 16 with PostGIS and pgcrypto. Create a database called `wtv`, then run in order: `supabase/tests/supabase_stub.sql` (stands in for Supabase's auth and storage), `0001_init.sql`, `seed.sql`, `0002_phase1_finish.sql`, `0003_boost_options.sql`, `rules.test.sql`. It ends with `ALL TESTS PASSED`.
 
 **By hand, before each release** (two phones, or a phone and a laptop):
 
@@ -382,12 +406,12 @@ House rules:
 | --- | --- | --- |
 | Supabase URL | `EXPO_PUBLIC_SUPABASE_URL` (Netlify / `.env`) | `https://<ref>.supabase.co` |
 | Supabase publishable key | `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or the older name `EXPO_PUBLIC_SUPABASE_KEY`) | `sb_publishable_…` |
-| Near-you radius | `NEARBY_RADIUS_KM` in `src/data/sample.ts` | 100 km |
-| Commission | `TICKET_COMMISSION` in `src/data/sample.ts` | 7% |
-| Boost prices | `BOOST_OPTIONS` in `src/data/sample.ts` **and** `boost_event` in the database | R50 / R80 / R120 |
-| Fallback location | `BRAAMFONTEIN` in `src/data/sample.ts` | -26.1929, 28.0305 |
+| Near-you radius | `NEARBY_RADIUS_KM` in `src/config.ts` | 100 km |
+| Commission | `TICKET_COMMISSION` in `src/config.ts` | 7% |
+| Boost prices | The `boost_options` table in Supabase (change a price with one `update`); `BOOST_OPTIONS` in `src/config.ts` is only the demo's copy | R50 / R80 / R120 |
+| Fallback location | `BRAAMFONTEIN` in `src/config.ts` | -26.1929, 28.0305 |
 | Map pictures | `src/components/MapTiles.web.tsx` | OpenStreetMap tiles |
-| Address search | `src/lib/geocode.ts` | Photon, limited to South Africa |
+| Address search | `src/lib/geocode/` (`geocoder` at the bottom of `index.ts`) | Photon, limited to South Africa |
 | Site build | `netlify.toml` | Node 22, `npx expo export --platform web` → `dist` |
 | App name, icons, permissions | `app.json`, `public/` | |
 
@@ -435,12 +459,17 @@ src/
     event/ checkout/ ticket/ rate/ door/
     host/[id]/          Dashboard, edit, scanner, vibe report
     onboarding.tsx  notifications.tsx  _layout.tsx  +not-found.tsx
-  components/           Shared UI, maps, pin picker, address search, event form (see 3.2)
-  data/                 types.ts (shapes), sample.ts (settings + demo data)
-  lib/                  store (interface, live, demo), Supabase, location, geocoding, photos, helpers (see 3.4)
+  components/           Shared UI, maps, pin picker, address search (see 3.2)
+    event-form/         The create/edit form, one file per part
+    host/               The host dashboard's cards
+  data/                 types.ts (shapes), sample.ts (demo data)
+  lib/                  Rules (domain.ts), helpers and hooks (see 3.4)
+    store/              types.ts (slices), index.tsx (hooks), live/ (Supabase APIs), demo/
+    geocode/            Geocoder interface + Photon
+  config.ts             Settings: prices, commission, radius, pilot area
   theme.ts              Colours, fonts, spacing
 supabase/
-  migrations/           0001_init.sql, 0002_phase1_finish.sql
+  migrations/           0001_init.sql, 0002_phase1_finish.sql, 0003_boost_options.sql
   seed.sql              Sample events
   tests/                supabase_stub.sql, rules.test.sql
 public/                 index.html, _redirects, icons, manifest (web app)

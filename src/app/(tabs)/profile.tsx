@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Avatar, Row, Screen, Txt } from '@/components/ui';
 import { initials } from '@/lib/format';
-import { useStore } from '@/lib/store';
+import { useAuth, useLocationInfo, useTickets } from '@/lib/store';
 import { colors, radius, space } from '@/theme';
 
 function Stat({ value, label }: { value: number; label: string }) {
@@ -31,7 +31,9 @@ function LinkRow({ label, href }: { label: string; href?: Href }) {
 }
 
 export default function Profile() {
-  const { tickets, myRatingsCount: rated, interests, location, locationSource, userName, email, signOut, mode } = useStore();
+  const { interests, userName, email, signOut, mode } = useAuth();
+  const { tickets, myRatingsCount: rated } = useTickets();
+  const { location, locationSource } = useLocationInfo();
   const eventsBeen = new Set(tickets.filter((t) => t.scannedAt).map((t) => t.eventId)).size;
 
   return (

@@ -1,14 +1,16 @@
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Image,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   type PressableProps,
   type StyleProp,
+  type TextInputProps,
   type TextProps,
   type TextStyle,
   type ViewStyle,
@@ -94,6 +96,11 @@ export function Header({ title, subtitle, right, onBack }: { title: string; subt
 
 export function Card({ children, style, highlight }: { children: ReactNode; style?: StyleProp<ViewStyle>; highlight?: boolean }) {
   return <View style={[styles.card, highlight && styles.cardHighlight, style]}>{children}</View>;
+}
+
+/** A plain row in a list of people or items (guest list, door team). */
+export function ListRow({ children }: { children: ReactNode }) {
+  return <View style={styles.listRow}>{children}</View>;
 }
 
 export function Row({ children, gap = space.sm, style }: { children: ReactNode; gap?: number; style?: StyleProp<ViewStyle> }) {
@@ -220,6 +227,58 @@ export function Banner({ title, body, tone = 'warn' }: { title: string; body?: s
   );
 }
 
+// ---------- Text boxes ----------
+
+/** The app's one text box look. Pass `style` only for what differs (height, width). */
+export function TextBox({ style, editable, multiline, ...rest }: TextInputProps) {
+  return (
+    <TextInput
+      placeholderTextColor={colors.muted}
+      editable={editable}
+      multiline={multiline}
+      {...rest}
+      style={[styles.textBox, multiline && styles.textBoxMultiline, editable === false && { opacity: 0.5 }, style]}
+    />
+  );
+}
+
+/** A text box with a search icon; its border lights up while typing in it. */
+export function SearchBox({ onFocus, onBlur, ...input }: TextInputProps) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={[styles.searchRow, focused && { borderColor: colors.accent }]}>
+      <Icon name="search" size={18} color={colors.muted} />
+      <TextInput
+        placeholderTextColor={colors.muted}
+        returnKeyType="search"
+        autoCorrect={false}
+        {...input}
+        onFocus={(e) => {
+          setFocused(true);
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          onBlur?.(e);
+        }}
+        style={styles.searchInput}
+      />
+    </View>
+  );
+}
+
+/** A labelled text box. The label doubles as its name for screen readers. */
+export function Field({ label, containerStyle, ...input }: TextInputProps & { label: string; containerStyle?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[{ gap: 6, flex: 1 }, containerStyle]}>
+      <Txt variant="small" color={colors.muted}>
+        {label}
+      </Txt>
+      <TextBox accessibilityLabel={label} {...input} />
+    </View>
+  );
+}
+
 /** Whole-screen message for loading, not found and similar states. */
 export function CenterMessage({ title, body, action }: { title: string; body?: string; action?: ReactNode }) {
   return (
@@ -257,6 +316,33 @@ export function LogoMark({ size = 36 }: { size?: number }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
+  textBox: {
+    minHeight: 48,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.sm,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    color: colors.text,
+    fontFamily: fonts.body,
+    fontSize: 15,
+  },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: colors.surface, borderRadius: radius.sm, paddingVertical: 10, paddingHorizontal: 14 },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 48,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.sm,
+    paddingHorizontal: 14,
+  },
+  // The row shows focus, so no second outline around the text box on the web.
+  searchInput: { flex: 1, minHeight: 46, color: colors.text, fontFamily: fonts.body, fontSize: 15, outlineStyle: 'none' } as object,
+  textBoxMultiline: { minHeight: 96, textAlignVertical: 'top' },
   content: { padding: space.xl, gap: space.lg, paddingBottom: space.xxl * 2 },
   footer: { paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.md, backgroundColor: colors.tabBar, borderTopWidth: 1, borderTopColor: colors.divider, gap: space.sm },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md },

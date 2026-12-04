@@ -5,13 +5,13 @@ import { Icon, type IconName } from '@/components/Icon';
 import { Header, Screen, Txt } from '@/components/ui';
 import type { AppNotification } from '@/data/types';
 import { ago } from '@/lib/format';
-import { useStore } from '@/lib/store';
+import { useTickets } from '@/lib/store';
 import { colors, radius, space } from '@/theme';
 
 const ICONS: Record<AppNotification['kind'], IconName> = { boost: 'bolt', rate: 'star', ticket: 'ticket', host: 'user' };
 
 export default function Notifications() {
-  const { notifications } = useStore();
+  const { notifications } = useTickets();
 
   const open = (n: AppNotification) => {
     if (!n.eventId) return;

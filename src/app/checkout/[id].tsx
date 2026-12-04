@@ -3,48 +3,42 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Card, CenterMessage, Cover, ErrorText, Header, Row, Screen, Txt } from '@/components/ui';
+import { isCancelled, MAX_TICKETS_PER_ORDER, ticketsLeft } from '@/lib/domain';
 import { rand, when } from '@/lib/format';
-import { useStore } from '@/lib/store';
+import { useTickets } from '@/lib/store';
+import { useAsyncAction } from '@/lib/useAsyncAction';
 import { useEvent } from '@/lib/useEvent';
 import { colors, fonts, radius, space } from '@/theme';
 
 const METHODS = ['Card', 'Instant EFT', 'Phone wallet'] as const;
-const MAX_PER_ORDER = 6;
 
 export default function Checkout() {
   const { id, tier: tierParam } = useLocalSearchParams<{ id: string; tier?: string }>();
-  const { buyTickets } = useStore();
+  const { buyTickets } = useTickets();
   const { event, loading } = useEvent(id);
   const [qty, setQty] = useState(1);
   const [method, setMethod] = useState<(typeof METHODS)[number]>('Card');
-  const [paying, setPaying] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { run, busy: paying, error } = useAsyncAction('Could not get tickets');
   if (loading) return <CenterMessage title="Loading…" />;
   const tier = event?.tiers.find((t) => t.id === tierParam) ?? event?.tiers[0];
   if (!event || !tier) return <CenterMessage title="Event not found" action={<Button title="Back to Discover" onPress={() => router.replace('/')} />} />;
-  if (event.status === 'cancelled') {
+  if (isCancelled(event)) {
     return <CenterMessage title="This event was cancelled" action={<Button title="Back to Discover" onPress={() => router.replace('/')} />} />;
   }
-  const left = tier.sold == null ? null : Math.max(0, tier.capacity - tier.sold);
-  const maxQty = Math.min(MAX_PER_ORDER, left ?? MAX_PER_ORDER);
+  const left = ticketsLeft(tier);
+  const maxQty = Math.min(MAX_TICKETS_PER_ORDER, left ?? MAX_TICKETS_PER_ORDER);
   if (left === 0) {
     return <CenterMessage title={`${tier.name} is sold out`} action={<Button title="Back to the event" onPress={() => router.back()} />} />;
   }
   const free = tier.price === 0;
   const total = tier.price * qty;
 
-  const pay = async () => {
-    setPaying(true);
-    setError(null);
-    // Phase 2: take payment with the provider first; the server issues tickets once it confirms.
-    try {
+  // Phase 2: take payment with the provider first; the server issues tickets once it confirms.
+  const pay = () =>
+    run(async () => {
       const [first] = await buyTickets(event.id, tier.id, qty);
       router.replace({ pathname: '/ticket/[id]', params: { id: first!.id } });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not get tickets');
-      setPaying(false);
-    }
-  };
+    });
 
   return (
     <Screen

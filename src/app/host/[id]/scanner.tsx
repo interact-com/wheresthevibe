@@ -1,19 +1,21 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
-import { Button, CenterMessage, ErrorText, IconButton, Row, Txt } from '@/components/ui';
+import { Button, CenterMessage, ErrorText, IconButton, Row, TextBox, Txt } from '@/components/ui';
+import { isCancelled } from '@/lib/domain';
 import { time } from '@/lib/format';
-import { useStore, type ScanResult } from '@/lib/store';
+import { useDoor, type ScanResult } from '@/lib/store';
 import { useEvent } from '@/lib/useEvent';
-import { colors, fonts, radius, space } from '@/theme';
+import { colors, radius, space } from '@/theme';
+import { errorMessage } from '@/lib/errors';
 
 export default function Scanner() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { scanTicket, ticketsFor } = useStore();
+  const { scanTicket, ticketsFor } = useDoor();
   const { event, loading } = useEvent(id);
   const [permission, requestPermission] = useCameraPermissions();
   const [result, setResult] = useState<ScanResult | null>(null);
@@ -37,7 +39,7 @@ export default function Scanner() {
 
   if (loading) return <CenterMessage title="Loading…" />;
   if (!event) return <CenterMessage title="Event not found" action={<Button title="Your events" onPress={() => router.replace('/host')} />} />;
-  if (event.status === 'cancelled') {
+  if (isCancelled(event)) {
     return <CenterMessage title="This event was cancelled" body="There’s nothing to scan." action={<Button title="Your events" onPress={() => router.replace('/host')} />} />;
   }
   const { inside, sold } = counts;
@@ -50,7 +52,7 @@ export default function Scanner() {
       setResult(await scanTicket(event.id, code));
       loadCounts();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not check the ticket');
+      setError(errorMessage(e, 'Could not check the ticket'));
       locked.current = false;
     }
   };
@@ -100,14 +102,13 @@ export default function Scanner() {
           <Button title="Scan next ticket" onPress={next} />
         ) : (
           <Row>
-            <TextInput
+            <TextBox
               value={manual}
               onChangeText={setManual}
               placeholder="Or type a ticket code"
-              placeholderTextColor={colors.muted}
               autoCapitalize="characters"
               accessibilityLabel="Ticket code"
-              style={styles.input}
+              style={styles.codeBox}
             />
             <Button title="Check" kind="secondary" disabled={!manual.trim()} onPress={() => handle(manual)} />
           </Row>
@@ -158,16 +159,5 @@ const styles = StyleSheet.create({
   frame: { width: 240, height: 240, borderRadius: 24, borderWidth: 4, borderColor: colors.accent },
   result: { flexDirection: 'row', alignItems: 'center', gap: 14, borderWidth: 2, borderRadius: 18, padding: space.lg },
   resultIcon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  input: {
-    flex: 1,
-    minHeight: 52,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingHorizontal: 14,
-    color: colors.text,
-    fontFamily: fonts.body,
-    fontSize: 15,
-  },
+  codeBox: { flex: 1, minHeight: 52, borderRadius: radius.md },
 });

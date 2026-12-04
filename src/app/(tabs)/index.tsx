@@ -1,14 +1,14 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { EventCard } from '@/components/EventCard';
 import { EventMap } from '@/components/EventMap';
 import { Icon } from '@/components/Icon';
-import { Chip, IconButton, LogoMark, Row, Screen, Txt } from '@/components/ui';
+import { Chip, IconButton, LogoMark, Row, Screen, SearchBox, Txt } from '@/components/ui';
 import type { VibeEvent } from '@/data/types';
-import { useStore } from '@/lib/store';
-import { colors, fonts, radius, space } from '@/theme';
+import { useEvents, useLocationInfo } from '@/lib/store';
+import { colors, radius, space } from '@/theme';
 
 const FILTERS = ['All', 'Tonight', 'This weekend', 'Free', 'Party', 'Gaming', 'Home cell'] as const;
 type Filter = (typeof FILTERS)[number];
@@ -36,7 +36,8 @@ function matches(e: VibeEvent, filter: Filter, query: string) {
 }
 
 export default function Discover() {
-  const { nearbyEvents, isBoosted, getEvent, location, locationSource, locationStatus, locationAccuracyM, retryLocation, loading, refresh } = useStore();
+  const { nearbyEvents, loading, refresh } = useEvents();
+  const { location, locationSource, locationStatus, locationAccuracyM, retryLocation } = useLocationInfo();
   const [filter, setFilter] = useState<Filter>('All');
   const [query, setQuery] = useState('');
   const events = useMemo(() => nearbyEvents().filter((e) => matches(e, filter, query)), [nearbyEvents, filter, query]);
@@ -58,17 +59,7 @@ export default function Discover() {
           <IconButton name="bell" label="Notifications" onPress={() => router.push('/notifications')} />
         </Row>
 
-        <View style={styles.search}>
-          <Icon name="search" size={18} color={colors.muted} />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search parties, expos, home cells…"
-            placeholderTextColor={colors.muted}
-            accessibilityLabel="Search events"
-            style={styles.searchInput}
-          />
-        </View>
+        <SearchBox value={query} onChangeText={setQuery} placeholder="Search parties, expos, home cells…" accessibilityLabel="Search events" />
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
           {FILTERS.map((f) => (
@@ -106,10 +97,6 @@ export default function Discover() {
         <EventMap
           events={events}
           center={location}
-          isBoosted={(id) => {
-            const e = getEvent(id);
-            return !!e && isBoosted(e);
-          }}
           onPressEvent={(id) => router.push({ pathname: '/event/[id]', params: { id } })}
         />
 
@@ -138,17 +125,6 @@ export default function Discover() {
 
 const styles = StyleSheet.create({
   content: { padding: space.xl, gap: space.md, paddingBottom: space.xxl * 2 },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    height: 48,
-    paddingHorizontal: 14,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-  },
   locationNote: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -159,5 +135,4 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#4A3418',
   },
-  searchInput: { flex: 1, color: colors.text, fontFamily: fonts.body, fontSize: 15 },
 });

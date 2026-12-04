@@ -1,22 +1,22 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
-import { Button, CenterMessage, Chip, ErrorText, IconButton, LogoMark, Row, Screen, Txt } from '@/components/ui';
-import { RATING_TAGS } from '@/data/sample';
+import { Button, CenterMessage, Chip, ErrorText, IconButton, LogoMark, Row, Screen, TextBox, Txt } from '@/components/ui';
+import { RATING_TAGS } from '@/config';
 import type { RatingTag } from '@/data/types';
 import { dayLabel } from '@/lib/format';
-import { useStore } from '@/lib/store';
+import { useTickets } from '@/lib/store';
+import { useAsyncAction } from '@/lib/useAsyncAction';
 import { useEvent } from '@/lib/useEvent';
-import { colors, fonts, radius, space } from '@/theme';
+import { colors, radius, space } from '@/theme';
 
 export default function RateVibe() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { rateEvent } = useStore();
+  const { rateEvent } = useTickets();
   const { event, loading } = useEvent(id);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { run, busy: saving, error } = useAsyncAction('Could not save your rating');
   const [stars, setStars] = useState(0);
   const [tags, setTags] = useState<RatingTag[]>([]);
   const [comment, setComment] = useState('');
@@ -51,18 +51,12 @@ export default function RateVibe() {
         <Button
           title={saving ? 'Saving…' : 'Submit rating'}
           disabled={stars === 0 || saving}
-          onPress={async () => {
-            setSaving(true);
-            setError(null);
-            try {
+          onPress={() =>
+            run(async () => {
               await rateEvent({ eventId: event.id, stars, tags, comment: comment.trim() });
               setSent(true);
-            } catch (e) {
-              setError(e instanceof Error ? e.message : 'Could not save your rating');
-            } finally {
-              setSaving(false);
-            }
-          }}
+            })
+          }
         />
         </>
       }
@@ -103,15 +97,13 @@ export default function RateVibe() {
       </View>
       <View style={{ gap: space.sm }}>
         <Txt variant="label">Anything the host should know?</Txt>
-        <TextInput
+        <TextBox
           value={comment}
           onChangeText={setComment}
           multiline
           numberOfLines={4}
           placeholder="Compliments, complaints, suggestions…"
-          placeholderTextColor={colors.muted}
           accessibilityLabel="Comment for the host"
-          style={styles.input}
         />
         <Txt variant="caption" color={colors.muted}>
           Only the host sees your comment. Your stars add to their public vibe score.
@@ -123,16 +115,4 @@ export default function RateVibe() {
 
 const styles = StyleSheet.create({
   star: { width: 52, height: 52, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  input: {
-    minHeight: 100,
-    textAlignVertical: 'top',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    padding: space.md,
-    color: colors.text,
-    fontFamily: fonts.body,
-    fontSize: 14,
-  },
 });

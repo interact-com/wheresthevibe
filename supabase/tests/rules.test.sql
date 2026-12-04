@@ -1,4 +1,4 @@
--- Exercises every rule in 0001_init.sql and 0002_phase1_finish.sql as anon, a host (H), a guest (G) and an outsider (O).
+-- Exercises every rule in the migrations (0001, 0002, 0003) as anon, a host (H), a guest (G) and an outsider (O).
 \set ON_ERROR_STOP 1
 \set QUIET 1
 
@@ -283,6 +283,27 @@ update public.events set status = 'cancelled' where id = '11111111-1111-1111-111
 select pg_temp.expect_error($q$update public.events set status = 'published' where id = '11111111-1111-1111-1111-111111111111'$q$, 'can''t be reopened');
 select pg_temp.expect_error($q$update public.events set title = 'Back on' where id = '11111111-1111-1111-1111-111111111111'$q$, 'no longer be edited');
 select pg_temp.expect_error(format($q$select public.check_in('11111111-1111-1111-1111-111111111111', %L)$q$, current_setting('wtv.g_code2')), 'cancelled');
+rollback;
+
+\echo '16. boost prices come from boost_options'
+begin;
+set local role anon;
+do $$ begin
+  assert (select count(*) from public.boost_options) = 3, 'anon reads boost options';
+  assert (select price from public.boost_options where hours = 6) = 80, 'price 6h';
+end $$;
+select pg_temp.expect_error($q$update public.boost_options set price = 1$q$, 'permission denied');
+rollback;
+begin;
+update public.boost_options set price = 95 where hours = 6;  -- as the owner, like the SQL editor
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+insert into public.events (id, host_name, title, category, starts_at, ends_at, venue_name, latitude, longitude)
+values ('66666666-6666-6666-6666-666666666666', 'Host H', 'Boost me', 'Party', now() + interval '1 hour', now() + interval '5 hours', 'x', -26.19, 28.03);
+do $$ declare b public.boosts; begin
+  b := public.boost_event('66666666-6666-6666-6666-666666666666', 6);
+  assert b.price = 95, 'new price used: ' || b.price;
+end $$;
 rollback;
 
 \echo 'ALL TESTS PASSED'
