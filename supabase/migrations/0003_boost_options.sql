@@ -1,9 +1,9 @@
 -- Where'z The Vibe · Vibe Boost prices in one place
 -- The app and boost_event() both read prices from this table, so a price change is one
 -- update here instead of an edit in the app and in the database function.
--- Run once in the Supabase SQL Editor, after 0002.
+-- Run in the Supabase SQL Editor, after 0002. Safe to run again: it skips what already exists.
 
-create table public.boost_options (
+create table if not exists public.boost_options (
   hours smallint primary key check (hours between 1 and 48),
   price numeric(10, 2) not null check (price >= 0),
   active boolean not null default true
@@ -13,12 +13,14 @@ insert into public.boost_options (hours, price) values (3, 50), (6, 80), (12, 12
 on conflict (hours) do nothing;
 
 alter table public.boost_options enable row level security;
+drop policy if exists "boost options: read active" on public.boost_options;
 create policy "boost options: read active" on public.boost_options for select to anon, authenticated using (active);
 revoke all on public.boost_options from anon, authenticated;
 grant select on public.boost_options to anon, authenticated;
 
 -- Boosts may only use a listed length (replaces the fixed 3/6/12 check).
 alter table public.boosts drop constraint if exists boosts_hours_check;
+alter table public.boosts drop constraint if exists boosts_hours_fkey;
 alter table public.boosts
   add constraint boosts_hours_fkey foreign key (hours) references public.boost_options (hours);
 
